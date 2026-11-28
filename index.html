@@ -99,6 +99,13 @@ header label{color:#dbe7f5!important}
 
 .stp{display:inline-block;padding:4px 10px;border-radius:14px;background:#e6ebf1;margin:2px;font-size:12px}.stp.on{background:#9db8d2;color:#fff}.stp.cur{background:#2e7d32;color:#fff;font-weight:bold}
 .tag.t-gr{background:#e3e8ee;color:#333}
+
+/* dark-mode contrast fixes */
+body.dark label{color:#a9b6c8!important}
+body.dark .fatt{background:#22304a!important;color:#e8eef7!important;border:1px solid #33425a}
+body.dark .fatt .b.s{color:#fff}
+body.dark .dbox{background:#18202c!important;box-shadow:0 1px 3px #0006!important}
+body.dark .dbox .muted{color:#93a0b3}
 </style></head><body>
 <header><h1><span style="display:inline-flex;align-items:center;gap:10px;direction:ltr"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImdDIiB4MT0iMCIgeTE9IjEiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMGY3NjZlIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjJkM2VlIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNDgiIGZpbGw9InVybCgjZ0MpIi8+PHBvbHlsaW5lIHBvaW50cz0iMjQsNzIgNTAsMjQgNzYsNzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIzOCw3MiA1MCw1MiA2Miw3MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGIzYjRhIiBzdHJva2Utb3BhY2l0eT0iLjU1IiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMjQiIHI9IjYiIGZpbGw9IiNmZGU2OGEiLz48L3N2Zz4=" width="38" height="38" alt="OM Apex" style="display:block"><span style="font-family:Segoe UI,DejaVu Sans,Arial;font-size:24px;letter-spacing:5px;line-height:1;direction:ltr;unicode-bidi:isolate;white-space:nowrap"><span style="font-weight:300;color:#fff">OM</span> <span style="font-weight:800;color:#67e8f9">APEX</span></span></span></h1>
 <label style="color:#fff">طلب التسعير الحالي<select id="cur" onchange="setCur(this.value)"></select></label>
@@ -248,7 +255,7 @@ function tRfq(){const r=R();return `<div class="card"><h2>بيانات طلب ا
 <textarea id="rfqtxt" dir="ltr" placeholder="مثال:\n1. Power transmission v-belt XPZ 1700 Ld / 3VX 670    10">${esc(r.ocr||'')}</textarea>
 <button class="b" onclick="pasteParse();">حوّل النص لجدول بنود</button>
 <div class="note">الصور والـ PDF الممسوحة بتتقرا بالـ OCR جوه المتصفح (من غير نت). القراءة مش 100%: راجع الوصف والكميات، وأي كمية بالأصفر معناها مش متأكد منها. النص المقروء بيظهر في الخانة اللي فوق وتقدر تصححه وتدوس "حوّل".</div></div>
-<div class="card"><h2>جدول البنود (${r.items.length})</h2><div class="scroll"><table><tr><th>م</th><th>الوصف / المواصفات المطلوبة</th><th>الكمية</th><th>الوحدة</th><th></th></tr>
+<div class="card"><h2>جدول البنود (${r.items.length}) ${r.items.length?`<button class="b r s" style="float:left" onclick="delAllItems()">🗑 حذف كل البنود</button>`:''}</h2>${S._itemsBak&&S._itemsBak.rid===r.id?`<div class="note warn" style="display:flex;justify-content:space-between;align-items:center"><span>اتحذف ${S._itemsBak.items.length} بند.</span><button class="b o s" onclick="undelAllItems()">↩ تراجع</button></div>`:''}<div class="scroll"><table><tr><th>م</th><th>الوصف / المواصفات المطلوبة</th><th>الكمية</th><th>الوحدة</th><th></th></tr>
 ${r.items.map((it,i)=>`<tr><td style="width:60px"><input value="${esc(it.no)}" oninput="R().items[${i}].no=this.value;save()"></td><td><textarea oninput="R().items[${i}].desc=this.value;save()">${esc(it.desc)}</textarea></td><td style="width:90px" class="${it.qflag?'warn':''}"><input value="${esc(it.qty)}" oninput="R().items[${i}].qty=parseFloat(this.value)||0;R().items[${i}].qflag=false;save()"></td><td style="width:90px"><input value="${esc(it.unit)}" oninput="R().items[${i}].unit=this.value;save()"></td><td style="width:60px"><button class="b r s" onclick="R().items.splice(${i},1);save();render()">حذف</button></td></tr>`).join('')}</table></div>
 <button class="b o" style="margin-top:8px" onclick="addItems([{id:uid(),no:String(R().items.length+1),desc:'',qty:1,unit:''}])">+ بند</button></div>`}
 async function upRfqDoc(inp){const fl=inp.files[0];if(!fl)return;try{const r=await fileToRows(fl);let its=[];
@@ -369,7 +376,7 @@ async function getFile(id){const db=await idbp;return new Promise((res,rej)=>{co
 async function delFile(id){const db=await idbp;return new Promise(res=>{const tx=db.transaction('f','readwrite');tx.objectStore('f').delete(id);tx.oncomplete=res})}
 async function attach(obj,file){const id=uid();try{await putFile(id,file);(obj.files=obj.files||[]).push({id,name:file.name,type:file.type})}catch(e){toast('تعذر حفظ المرفق في المتصفح')}}
 function tgt(kind,qi){return kind==='r'?R():R().quotes[qi]}
-function filesHtml(kind,qi){const o=tgt(kind,qi);const fs=o.files||[];return `<div>${fs.map(f=>`<span style="display:inline-block;margin:2px 6px 2px 0;padding:3px 8px;background:#eef3f9;border-radius:6px">📎 ${esc(f.name)} <button class="b s" onclick="openF('${f.id}')">عرض</button> <button class="b r s" onclick="rmF('${kind}',${qi},'${f.id}')">حذف</button></span>`).join('')||'<span class="muted">لا توجد مرفقات</span>'}
+function filesHtml(kind,qi){const o=tgt(kind,qi);const fs=o.files||[];return `<div>${fs.map(f=>`<span class="fatt" style="display:inline-block;margin:2px 6px 2px 0;padding:3px 8px;background:#eef3f9;border-radius:6px">📎 ${esc(f.name)} <button class="b s" onclick="openF('${f.id}')">عرض</button> <button class="b r s" onclick="rmF('${kind}',${qi},'${f.id}')">حذف</button></span>`).join('')||'<span class="muted">لا توجد مرفقات</span>'}
 <label style="margin-top:6px;display:inline-flex">إرفاق ملف للمرجع<input type="file" multiple onchange="addF('${kind}',${qi},this)"></label></div>`}
 async function addF(kind,qi,inp){for(const f of inp.files)await attach(tgt(kind,qi),f);save();render()}
 async function openF(id){const b=await getFile(id);if(!b){alert('الملف مش موجود في المتصفح ده');return}window.open(URL.createObjectURL(b),'_blank')}
@@ -976,7 +983,7 @@ const STAT=['جديد','اتبعت للموردين','وصلت عروض','اتق
 function rStatus(r){if(r.status)return r.status;if(r.finAt||r.techAt)return SN('offered');if(r.quotes.length)return SN('quoted');if(+r.sentCount>0)return SN('sent');return SN('new')}
 function tDash(){const rows=S.rfqs.map(r=>{const d=pDate(r.deadline);const dd=d?daysTo(d):null;const closed=qClosed(r);return {r,d,dd,closed}});
  const open=rows.filter(x=>!x.closed),over=open.filter(x=>x.dd!=null&&x.dd<0),soon=open.filter(x=>x.dd!=null&&x.dd>=0&&x.dd<=3),wait=open.filter(x=>!x.r.quotes.length);
- const box=(n,t,c)=>`<div style="flex:1;min-width:130px;background:#fff;border-radius:8px;padding:10px;border-top:4px solid ${c};box-shadow:0 1px 3px #0002;text-align:center"><div style="font-size:26px;font-weight:bold;color:${c}">${n}</div><div class="muted">${t}</div></div>`;
+ const box=(n,t,c)=>`<div class="dbox" style="flex:1;min-width:130px;background:#fff;border-radius:8px;padding:10px;border-top:4px solid ${c};box-shadow:0 1px 3px #0002;text-align:center"><div style="font-size:26px;font-weight:bold;color:${c}">${n}</div><div class="muted">${t}</div></div>`;
  const dn=x=>isDone(x.r),dvv=x=>{const q=pDate(x.r.delivery);return q?q.getTime():9e15};const sorted=[...rows].sort((S.dashSort||'deliv')==='deliv'?((a,b)=>(dn(a)-dn(b))||(dvv(a)-dvv(b))||((a.dd==null?9999:a.dd)-(b.dd==null?9999:b.dd))):((a,b)=>(a.closed-b.closed)||((a.dd==null?9999:a.dd)-(b.dd==null?9999:b.dd))));
  return `<div class="row" style="margin-bottom:12px">${box(S.rfqs.length,'كل الطلبات','#1f4e79')}${box(open.length,'مفتوحة','#2e7d32')}${box(over.length,'عدّى ميعادها','#c62828')}${box(soon.length,'ميعادها خلال 3 أيام','#e07b00')}${box(wait.length,'مفيش عروض لسه','#777')}${box(chqDue(),'شيكات مستحقة أو خلال 7 أيام','#6a1b9a')}</div>
 <div class="card"><h2>لوحة المتابعة</h2><div class="row" style="margin-bottom:6px"><label style="width:260px">الترتيب<select onchange="S.dashSort=this.value;save();render()"><option value="deliv" ${(S.dashSort||'deliv')==='deliv'?'selected':''}>حسب ميعاد التسليم (الأقرب أولاً)</option><option value="dead" ${S.dashSort==='dead'?'selected':''}>حسب آخر ميعاد للتقديم</option></select></label></div><div class="scroll"><table><tr><th>رقم الاستفسار</th><th>العميل / الموضوع</th><th>تاريخ الاستلام</th><th>آخر ميعاد للتقديم</th><th>ميعاد التسليم</th><th>المتبقي</th><th>طلبات اتبعتت للموردين</th><th>العروض الواصلة</th><th>البنود</th><th>الحالة</th><th></th></tr>
@@ -1542,8 +1549,8 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611281659';
-const PACK_V='4bac8e28ea'; /* content hash of the private pack that matches this build; build_host fills both */
+const BUILD_ID='202611281711';
+const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
  try{const r=await fetch('version.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j||!j.v||String(j.v)===BUILD_ID)return;UPD.shown=true;UPD.v=j.v;updShow(j)}catch(e){}}
@@ -2394,7 +2401,7 @@ const _tListsX=tLists;tLists=function(){return _tListsX()+custCard()};
 /* dashboard: canonical customer + company chip */
 function tDash(){const rows=S.rfqs.map(r=>{const d=pDate(r.deadline);const dd=d?daysTo(d):null;const closed=qClosed(r);return {r,d,dd,closed}});
  const open=rows.filter(x=>!x.closed),over=open.filter(x=>x.dd!=null&&x.dd<0),soon=open.filter(x=>x.dd!=null&&x.dd>=0&&x.dd<=3),wait=open.filter(x=>!x.r.quotes.length);
- const box=(n,t,c)=>`<div style="flex:1;min-width:130px;background:#fff;border-radius:8px;padding:10px;border-top:4px solid ${c};box-shadow:0 1px 3px #0002;text-align:center"><div style="font-size:26px;font-weight:bold;color:${c}">${n}</div><div class="muted">${t}</div></div>`;
+ const box=(n,t,c)=>`<div class="dbox" style="flex:1;min-width:130px;background:#fff;border-radius:8px;padding:10px;border-top:4px solid ${c};box-shadow:0 1px 3px #0002;text-align:center"><div style="font-size:26px;font-weight:bold;color:${c}">${n}</div><div class="muted">${t}</div></div>`;
  const dn=x=>isDone(x.r),dvv=x=>{const q=pDate(x.r.delivery);return q?q.getTime():9e15};const sorted=[...rows].sort((S.dashSort||'deliv')==='deliv'?((a,b)=>(dn(a)-dn(b))||(dvv(a)-dvv(b))||((a.dd==null?9999:a.dd)-(b.dd==null?9999:b.dd))):((a,b)=>(a.closed-b.closed)||((a.dd==null?9999:a.dd)-(b.dd==null?9999:b.dd))));
  return `<style>.cochip{color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;margin-inline-start:6px;white-space:nowrap;vertical-align:middle}body.dark .cochip{color:#fff}</style><div class="row" style="margin-bottom:12px">${box(S.rfqs.length,'كل الطلبات','#1f4e79')}${box(open.length,'مفتوحة','#2e7d32')}${box(over.length,'عدّى ميعادها','#c62828')}${box(soon.length,'ميعادها خلال 3 أيام','#e07b00')}${box(wait.length,'مفيش عروض لسه','#777')}${box(chqDue(),'شيكات مستحقة أو خلال 7 أيام','#6a1b9a')}</div>
 <div class="card"><h2>لوحة المتابعة</h2><div class="row" style="margin-bottom:6px"><label style="width:260px">الترتيب<select onchange="S.dashSort=this.value;save();render()"><option value="deliv" ${(S.dashSort||'deliv')==='deliv'?'selected':''}>حسب ميعاد التسليم (الأقرب أولاً)</option><option value="dead" ${S.dashSort==='dead'?'selected':''}>حسب آخر ميعاد للتقديم</option></select></label></div><div class="scroll"><table><tr><th>رقم الاستفسار</th><th>العميل / الموضوع</th><th>تاريخ الاستلام</th><th>آخر ميعاد للتقديم</th><th>ميعاد التسليم</th><th>المتبقي</th><th>طلبات اتبعتت للموردين</th><th>العروض الواصلة</th><th>البنود</th><th>الحالة</th><th></th></tr>
@@ -2504,6 +2511,72 @@ function myCosCard(){const cs=myCos();
 const _tSetY=tSet;tSet=function(){return _tSetY()+myCosCard()};
 /* default via on new quotes + chips in cards and comparison */
 const _addQuoteY=addQuote;addQuote=function(){_addQuoteY();const r=R();const q=r.quotes[r.quotes.length-1];if(q&&!q.via)q.via=viaDefault(r);save();render()};
+/* ---- Arabic visual-order PDF text fix ---- */
+function arScore(t){const p=' '+t+' ';let n=0;for(const tok of ['شركة','مصر','السعر','الكمية','الوحدة','الإجمالي','الاجمالي','التاريخ','بند','مادة','حسب','يجب','جميع','بدون','ضريبة','الخصم','المواصفات','توريد','تركيب','الدفع','الضمان','الطلب','المطلوب','عرض','الصنف','البيان','التعريفة','الجمركية'])if(t.includes(tok))n++;for(const tok of [' من ',' على ',' إلى ',' في ',' هذا ',' هذه ',' التي ',' الذي ',' مع ',' أو '])if(p.includes(tok))n++;return n}
+function arReversed(text){let f=0,r=0;for(const l of String(text||'').split(/\n+/).slice(0,30)){const t=l.trim();if(t.length<4||!/[\u0600-\u06FF]/.test(t))continue;f+=arScore(t);r+=arScore(unrevLine(t))}
+  return r>=2&&r>f}
+function unrevLine(s){const L='\\u0621-\\u064A\\u0640\\u0671-\\u06D3\\uFB50-\\uFDFF\\uFE70-\\uFEFF';const re=new RegExp('['+L+']+|[^\\s'+L+']+|\\s+','g');const toks=s.match(re)||[];return toks.reverse().map(t=>new RegExp('^['+L+']+$').test(t)?[...t].reverse().join(''):t).join('')}
+const ARNOISE=/^(\u0627\u0644\u0633\u0627\u0639\u0629|\u062a\u0627\u0631\u064a\u062e|\u0635\u0641\u062d\u0629|\u0627\u0644\u0635\u0641\u062d\u0629|\u0631\u0642\u0645)\s|\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}\s*$|^\s*\d{1,2}:\d{2}(\s*[\u0635\u0645])?\s*$|\u0627\u0644\u0635\u0641\u062d\u0629\s*\d+\s*\/\s*\d+|^\s*\d+\s*\/\s*\d+\s*$/;
+function fixArText(t){t=String(t||'').normalize('NFKC');if(!arReversed(t))return t;
+ return t.split(/\r?\n/).map(unrevLine).map(s=>s.replace(/\s{2,}/g,' ')).filter(l=>{const s=l.trim();if(!s)return false;if(s.length<40&&ARNOISE.test(s))return false;return true}).join('\n')}
+const _prtX=parseRfqText;parseRfqText=function(text){return _prtX(fixArText(text))};
+/* ---- items review before saving ---- */
+let REVI=null;
+function reviCard(){const its=REVI.items;
+ return `<div class="card" style="border:2px solid #e07b00"><h2>مراجعة البنود قبل الحفظ (${esc(REVI.how==='AI'?'الذكاء الاصطناعي':'قراءة أوفلاين')})</h2>
+ ${REVI.note?`<div class="note">${esc(REVI.note)}</div>`:''}
+ <div class="note">راجع كل بند: الرقم والوصف والكمية والوحدة (والاسم الإنجليزي لو حابب). احذف أي سطر مش بند، وبعدين اضغط "اعتمد". مفيش بنود بتتحفظ قبل الاعتماد.</div>
+ <div class="scroll"><table><tr><th>م</th><th>الوصف</th><th>الكمية</th><th>الوحدة</th><th>EN name / aliases</th><th></th></tr>
+ ${its.map((it,i)=>`<tr${it.qflag?' class="warn"':''}><td style="width:55px"><input id="rvi_no_${i}" value="${esc(it.no)}"></td><td><textarea id="rvi_de_${i}">${esc(it.desc)}</textarea></td><td style="width:70px"><input id="rvi_q_${i}" value="${esc(it.qty)}"></td><td style="width:70px"><input id="rvi_u_${i}" value="${esc(it.unit||'')}"></td><td style="width:130px"><input id="rvi_en_${i}" dir="ltr" value="${esc(it.en||'')}"></td><td><button class="b r s" onclick="REVI.items.splice(${i},1);render()">حذف</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش بنود.</td></tr>'}</table></div>
+ <div class="row" style="margin-top:8px"><button class="b g" onclick="reviOk()">اعتمد وأضف ${its.length} بند</button><button class="b r" onclick="REVI=null;render()">إلغاء</button></div></div>`}
+function reviOk(){const r=R();const its=REVI.items.map((it,i)=>{const g=id=>{const e=document.getElementById(id);return e?e.value:''};
+ it.no=g('rvi_no_'+i)||it.no;it.desc=g('rvi_de_'+i);it.qty=parseFloat(g('rvi_q_'+i))||it.qty;it.unit=g('rvi_u_'+i);const en=g('rvi_en_'+i);if(en)it.en=en;return it}).filter(it=>it.desc&&it.desc.trim());
+ const ch=REVI.meta?applyMeta(REVI.meta):[];r.items.push(...its);const n=its.length;REVI=null;cleanItems(r);save();render();
+ alert('اتحفظ '+n+' بند'+(ch.length?' وملا: '+ch.join('، '):'')+'. راجعهم في جدول البنود.')}
+const _tRfqZ=tRfq;tRfq=function(){return (REVI?reviCard():'')+_tRfqZ()};
+/* stage items into review instead of direct save */
+pasteParse=function(){const t=document.getElementById('rfqtxt').value;R().ocr=t;const r=parseRfqText(t);const its=r.items&&r.items.length?r.items:parseText(t);REVI={items:its,meta:r.meta,how:'OCR',note:arReversed(t)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':''};save();render()};
+async function upRfq(inp){const fs=[...inp.files];inp.value='';if(!fs.length)return;for(const f of fs){try{
+ if(isImgPdf(f)){const r=await readRfqFile(f);toast('');
+  if(!r.items.length){await attach(R(),f);save();render();alert('ما لقتش بنود في '+f.name+'. الملف اتحفظ كمرفق، تقدر تكتب البنود يدوي أو تجرب صورة أوضح.');continue}
+  await attach(R(),f);if(r.text)R().ocr=(R().ocr?R().ocr+'\n':'')+r.text;
+  REVI={items:r.items,meta:r.meta,how:r.how,note:r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':''};save();render()}
+ else{await upRfqDoc({files:[f]});await attach(R(),f);save();render()}
+ }catch(e){toast('');showErr(e)}}toast('');save();render()}
+async function upRfqAI(inp){const fs=[...inp.files];inp.value='';if(!fs.length)return;
+ if(!llKeys().length){alert('مفيش مفتاح AI متسجل.\n\nالخطوات: الإعدادات ← الذكاء الاصطناعي ← "+ إضافة مفتاح" والصق مفتاح مجاني من Google AI Studio (الخطوات مكتوبة في الإعدادات). من غير مفتاح البرنامج بيقرا أوفلاين على جهازك.');return}
+ for(const f of fs){try{
+  if(!isImgPdf(f)){alert(f.name+': القراءة بالذكاء الاصطناعي للصور والـ PDF بس. ملفات Word و Excel ارفعها من زرار الرفع العادي.');continue}
+  let r=null;
+  if(aiConsent()){try{toast('الذكاء الاصطناعي بيقرا '+f.name+' ... استنى');r=await llmReadRfq(f);if(!r.items.length)r=null}
+   catch(e){alert((isQuotaErr(e)?'الحصة المجانية للمزود خلصت مؤقتاً (بتتجدد يومياً).\n':'الذكاء الاصطناعي فشل: '+e.message+'\n')+'هنقرأ الملف أوفلاين على جهازك.');r=null}}
+  if(!r){const t=await fileText(f);const p=t?parseRfqText(t):{meta:{},items:null};let its=p.items&&p.items.length?p.items:(t?parseText(t):[]);if(p.items&&p.items.length)await qtyPass(its);r={meta:p.meta,items:its,how:'OCR',text:t||''}}
+  toast('');if(!r.items.length){await attach(R(),f);save();render();alert('ما لقتش بنود في '+f.name+'. الملف اتحفظ كمرفق وتقدر تكتب البنود يدوي.');continue}
+  await attach(R(),f);if(r.text)R().ocr=(R().ocr?R().ocr+'\n':'')+r.text;
+  REVI={items:r.items,meta:r.meta,how:r.how,note:r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':''};save();render()}
+ catch(e){toast('');showErr(e)}}toast('');save();render()}
+/* ---- via-company auto-detect from offer recipient email ---- */
+function viaDetect(text){const head=String(text||'').slice(0,6000).toLowerCase();if(!head)return '';
+ const cs=myCos().filter(c=>(c.emails||[]).length);if(!cs.length)return '';
+ const toM=head.match(/(?:^|\n)[^\n]{0,30}?\bto\s*:\s*([a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,})/);
+ const cand=toM?[toM[1]]:[];
+ cand.push(...(head.match(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/g)||[]));
+ for(const e of cand){for(const c of cs){if(c.emails.some(x=>String(x).toLowerCase().trim()===e))return c.id}}
+ return ''}
+/* emails field in my-companies card */
+const _myCosCardX=myCosCard;myCosCard=function(){const cs=myCos();
+ return `<div class="card"><h2>شركاتي (اللي بتستقبل العروض)</h2><div class="note">كل عرض مورد بيتسجل "وصل عن طريق" إحدى الشركات دي، وبيظهر شريط ملوّن باسمها في كارت العرض وفي المقارنة. الافتراضي = الشركة اللي بيصدر بيها الطلب، وتقدر تغيّره لكل عرض. اكتب إيميل كل شركة (اللي بتبعت منه للموردين): لما عرض يوصل على الإيميل ده، البرنامج بيحدد الشركة لوحده في شاشة المراجعة.</div>
+ <div class="scroll"><table><tr><th>الاسم</th><th>الدولة</th><th>إيميل الشركة (اللي بتستقبل عليه العروض)</th><th>اللون</th><th></th></tr>${cs.map((c,i)=>`<tr><td><input dir="auto" value="${esc(c.name)}" oninput="S.myCos[${i}].name=this.value;save()"></td><td><input dir="auto" value="${esc(c.country||'')}" oninput="S.myCos[${i}].country=this.value;save()"></td><td><input dir="ltr" value="${esc((c.emails||[]).join(', '))}" placeholder="mail@company.com" oninput="S.myCos[${i}].emails=this.value.split(',').map(x=>x.trim()).filter(Boolean);save()"></td><td><input type="color" value="${esc(c.color||'#1f4e79')}" onchange="S.myCos[${i}].color=this.value;save();render()"></td><td><button class="b r s" onclick="if(confirm('حذف الشركة؟ عروضها هتفضل بس من غير شريط.')){S.myCos.splice(${i},1);save();render()}">حذف</button></td></tr>`).join('')}</table></div>
+ <div class="row" style="margin-top:6px"><input id="myco_n" placeholder="اسم الشركة" dir="auto" style="width:200px"><input id="myco_c" placeholder="الدولة" dir="auto" style="width:120px"><input id="myco_e" placeholder="الإيميل" dir="ltr" style="width:200px"><button class="b o s" onclick="const n=document.getElementById('myco_n').value.trim();if(!n)return;const e=document.getElementById('myco_e').value.trim();S.myCos.push({id:'co_'+uid(),name:n,country:document.getElementById('myco_c').value.trim(),emails:e?[e]:[],color:'#'+['1f4e79','2e7d32','e07b00','6a1b9a','00838f','ad1457'][S.myCos.length%6]});save();render()">+ إضافة شركة</button></div></div>`}
+/* pack carries the private company list */
+const _privApplyX=privApply;privApply=function(j){_privApplyX(j);if(j&&j.mycos){try{const cs=JSON.parse(j.mycos);S.myCos=S.myCos||[];cs.forEach(c=>{const ex=S.myCos.find(x=>x.id===c.id);if(ex){if(c.emails)ex.emails=c.emails;if(c.name)ex.name=c.name;if(c.country)ex.country=c.country;if(c.color)ex.color=c.color}else S.myCos.push(c)});save()}catch(e){}}};
+
+// ════ حذف كل البنود مع تراجع ════
+function delAllItems(){const r=R();if(!r||!r.items.length){toast('مفيش بنود عشان تتحذف');return}
+  if(!confirm(`متأكد إنك عايز تحذف كل البنود (${r.items.length})؟ فيه تراجع بعدها.`))return;
+  S._itemsBak={rid:r.id,items:r.items};r.items=[];save();render();toast('اتحذفت كل البنود - فيه زرار تراجع فوق الجدول')}
+function undelAllItems(){const r=R();const b=S._itemsBak;if(!b||!r||b.rid!==r.id){toast('مفيش حاجة تتراجع عنها');return}
+  r.items=b.items;S._itemsBak=null;save();render();toast('رجعت البنود')}
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
