@@ -106,6 +106,12 @@ body.dark .fatt{background:#22304a!important;color:#e8eef7!important;border:1px 
 body.dark .fatt .b.s{color:#fff}
 body.dark .dbox{background:#18202c!important;box-shadow:0 1px 3px #0006!important}
 body.dark .dbox .muted{color:#93a0b3}
+/* dark: status step chips + dashboard numbers */
+body.dark .stp{background:#2a3647;color:#c7d3e2;border:1px solid #3a4a61}
+body.dark .stp.on{background:#3f5f86;color:#eaf2fb}
+body.dark .stp.cur{background:#2e7d32;color:#fff}
+body.dark .pvbox .muted{color:#e8eef7}
+body.dark .pvbox{background:#3c4350}
 </style></head><body>
 <header><h1><span style="display:inline-flex;align-items:center;gap:10px;direction:ltr"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImdDIiB4MT0iMCIgeTE9IjEiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMGY3NjZlIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjJkM2VlIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNDgiIGZpbGw9InVybCgjZ0MpIi8+PHBvbHlsaW5lIHBvaW50cz0iMjQsNzIgNTAsMjQgNzYsNzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIzOCw3MiA1MCw1MiA2Miw3MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGIzYjRhIiBzdHJva2Utb3BhY2l0eT0iLjU1IiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMjQiIHI9IjYiIGZpbGw9IiNmZGU2OGEiLz48L3N2Zz4=" width="38" height="38" alt="OM Apex" style="display:block"><span style="font-family:Segoe UI,DejaVu Sans,Arial;font-size:24px;letter-spacing:5px;line-height:1;direction:ltr;unicode-bidi:isolate;white-space:nowrap"><span style="font-weight:300;color:#fff">OM</span> <span style="font-weight:800;color:#67e8f9">APEX</span></span></span></h1>
 <label style="color:#fff">طلب التسعير الحالي<select id="cur" onchange="setCur(this.value)"></select></label>
@@ -983,7 +989,7 @@ const STAT=['جديد','اتبعت للموردين','وصلت عروض','اتق
 function rStatus(r){if(r.status)return r.status;if(r.finAt||r.techAt)return SN('offered');if(r.quotes.length)return SN('quoted');if(+r.sentCount>0)return SN('sent');return SN('new')}
 function tDash(){const rows=S.rfqs.map(r=>{const d=pDate(r.deadline);const dd=d?daysTo(d):null;const closed=qClosed(r);return {r,d,dd,closed}});
  const open=rows.filter(x=>!x.closed),over=open.filter(x=>x.dd!=null&&x.dd<0),soon=open.filter(x=>x.dd!=null&&x.dd>=0&&x.dd<=3),wait=open.filter(x=>!x.r.quotes.length);
- const box=(n,t,c)=>`<div class="dbox" style="flex:1;min-width:130px;background:#fff;border-radius:8px;padding:10px;border-top:4px solid ${c};box-shadow:0 1px 3px #0002;text-align:center"><div style="font-size:26px;font-weight:bold;color:${c}">${n}</div><div class="muted">${t}</div></div>`;
+ const box=(n,t,c)=>`<div class="dbox" style="flex:1;min-width:130px;background:#fff;border-radius:8px;padding:10px;border-top:4px solid ${c};box-shadow:0 1px 3px #0002;text-align:center"><div style="font-size:26px;font-weight:bold;color:${dkc(c)}">${n}</div><div class="muted">${t}</div></div>`;
  const dn=x=>isDone(x.r),dvv=x=>{const q=pDate(x.r.delivery);return q?q.getTime():9e15};const sorted=[...rows].sort((S.dashSort||'deliv')==='deliv'?((a,b)=>(dn(a)-dn(b))||(dvv(a)-dvv(b))||((a.dd==null?9999:a.dd)-(b.dd==null?9999:b.dd))):((a,b)=>(a.closed-b.closed)||((a.dd==null?9999:a.dd)-(b.dd==null?9999:b.dd))));
  return `<div class="row" style="margin-bottom:12px">${box(S.rfqs.length,'كل الطلبات','#1f4e79')}${box(open.length,'مفتوحة','#2e7d32')}${box(over.length,'عدّى ميعادها','#c62828')}${box(soon.length,'ميعادها خلال 3 أيام','#e07b00')}${box(wait.length,'مفيش عروض لسه','#777')}${box(chqDue(),'شيكات مستحقة أو خلال 7 أيام','#6a1b9a')}</div>
 <div class="card"><h2>لوحة المتابعة</h2><div class="row" style="margin-bottom:6px"><label style="width:260px">الترتيب<select onchange="S.dashSort=this.value;save();render()"><option value="deliv" ${(S.dashSort||'deliv')==='deliv'?'selected':''}>حسب ميعاد التسليم (الأقرب أولاً)</option><option value="dead" ${S.dashSort==='dead'?'selected':''}>حسب آخر ميعاد للتقديم</option></select></label></div><div class="scroll"><table><tr><th>رقم الاستفسار</th><th>العميل / الموضوع</th><th>تاريخ الاستلام</th><th>آخر ميعاد للتقديم</th><th>ميعاد التسليم</th><th>المتبقي</th><th>طلبات اتبعتت للموردين</th><th>العروض الواصلة</th><th>البنود</th><th>الحالة</th><th></th></tr>
@@ -1024,7 +1030,7 @@ function extractContacts(t){const m={};const em=[...new Set((t.match(/[A-Za-z0-9
  const wb=t.match(/\b(?:https?:\/\/)?(www\.[A-Za-z0-9.\-]+\.[a-z]{2,}(?:\/\S*)?)/i);if(wb)m.website=wb[1];
  const ct=t.match(/(?:contact person|your contact|handled by|prepared by|sales (?:manager|representative)|ansprechpartner|osoba kontaktowa)\s*[:\-]?\s*([A-Z][\w.\-]+(?:\s+[A-Z][\w.\-]+){0,2})/i);if(ct)m.contact=ct[1];return m}
 function fixValidity(v){v=String(v||'').trim();if(!v)return v;const d=pDate(v);if(d&&/\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}/.test(v)&&!/day|week|month|يوم/i.test(v)){const p=n=>String(n).padStart(2,'0');return 'valid until '+p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()}return v}
-async function pdfLayer(f){try{pdfjsLib.GlobalWorkerOptions.workerSrc=blobUrl(srcText('pdf-worker'));const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let all='';for(let n=1;n<=Math.min(doc.numPages,6);n++){const pg=await doc.getPage(n);const tc=await pg.getTextContent();const rows={};tc.items.forEach(it=>{const y=Math.round(it.transform[5]/3);(rows[y]=rows[y]||[]).push([it.transform[4],it.str])});all+=Object.keys(rows).map(Number).sort((a,b)=>b-a).map(y=>rows[y].sort((a,b)=>a[0]-b[0]).map(r=>r[1]).join('  ')).join('\n')+'\n'}return all.replace(/\s/g,'').length>40?all:''}catch(e){return ''}}
+async function pdfLayer(f){try{pdfjsLib.GlobalWorkerOptions.workerSrc=blobUrl(srcText('pdf-worker'));const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let all='';for(let n=1;n<=Math.min(doc.numPages,25);n++){const pg=await doc.getPage(n);const tc=await pg.getTextContent();const rows={};tc.items.forEach(it=>{const y=Math.round(it.transform[5]/3);(rows[y]=rows[y]||[]).push([it.transform[4],it.str])});all+=Object.keys(rows).map(Number).sort((a,b)=>b-a).map(y=>rows[y].sort((a,b)=>a[0]-b[0]).map(r=>r[1]).join('  ')).join('\n')+'\n'}return all.replace(/\s/g,'').length>40?all:''}catch(e){return ''}}
 async function llmReadQuote(f,rf,layer){const imgs=await fileToImages(f);
  const list=rf.items.map(i=>i.no+': '+i.desc.replace(/\n/g,' / ')+' (qty '+i.qty+')').join('\n');
  const prompt='This is a supplier quotation. The RFQ items we asked for are:\n'+list+'\n\nExtract JSON: {"supplier":string|null (the company that ISSUED the quotation: its letterhead / seller name, never our company or the customer, never the file name),"country":string|null,"currency":string|null (ISO code),"incoterm":string|null,"lead_time":string|null,"validity":string|null (offer validity exactly as printed, e.g. "30 days" or a date),"payment_terms":string|null,"notes":string|null,"contact_person":string|null,"email":string|null,"phone":string|null,"website":string|null,"items":[{"rfq_item_no":string|null (the RFQ item number this line answers; NEVER use a text like "equivalent to 10 sets" as a number),"description":string,"offered_model":string|null,"qty":number|null (quantity in pieces as printed on the quotation line),"unit_price":number|null (price PER SINGLE PIECE exactly as printed in the unit price column, even if the RFQ counted in sets),"line_total":number|null (the net total printed for that line)}]}. The document may be in ANY language or bilingual. Numbers may use European format (13,91000 = 13.91; 3.616,60 = 3616.60): return plain JSON numbers with a dot decimal. Do not multiply or divide prices yourself and do not read a price as cents. Shipping, transport, bank fees and other extra lines that are not RFQ items are not items: summarize them in notes with amounts. Do not invent numbers.'+(layer?'\n\nTEXT LAYER of the PDF (more reliable than the images for digits):\n'+layer.slice(0,9000):'');
@@ -1549,7 +1555,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611281711';
+const BUILD_ID='202611281742';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2401,7 +2407,7 @@ const _tListsX=tLists;tLists=function(){return _tListsX()+custCard()};
 /* dashboard: canonical customer + company chip */
 function tDash(){const rows=S.rfqs.map(r=>{const d=pDate(r.deadline);const dd=d?daysTo(d):null;const closed=qClosed(r);return {r,d,dd,closed}});
  const open=rows.filter(x=>!x.closed),over=open.filter(x=>x.dd!=null&&x.dd<0),soon=open.filter(x=>x.dd!=null&&x.dd>=0&&x.dd<=3),wait=open.filter(x=>!x.r.quotes.length);
- const box=(n,t,c)=>`<div class="dbox" style="flex:1;min-width:130px;background:#fff;border-radius:8px;padding:10px;border-top:4px solid ${c};box-shadow:0 1px 3px #0002;text-align:center"><div style="font-size:26px;font-weight:bold;color:${c}">${n}</div><div class="muted">${t}</div></div>`;
+ const box=(n,t,c)=>`<div class="dbox" style="flex:1;min-width:130px;background:#fff;border-radius:8px;padding:10px;border-top:4px solid ${c};box-shadow:0 1px 3px #0002;text-align:center"><div style="font-size:26px;font-weight:bold;color:${dkc(c)}">${n}</div><div class="muted">${t}</div></div>`;
  const dn=x=>isDone(x.r),dvv=x=>{const q=pDate(x.r.delivery);return q?q.getTime():9e15};const sorted=[...rows].sort((S.dashSort||'deliv')==='deliv'?((a,b)=>(dn(a)-dn(b))||(dvv(a)-dvv(b))||((a.dd==null?9999:a.dd)-(b.dd==null?9999:b.dd))):((a,b)=>(a.closed-b.closed)||((a.dd==null?9999:a.dd)-(b.dd==null?9999:b.dd))));
  return `<style>.cochip{color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;margin-inline-start:6px;white-space:nowrap;vertical-align:middle}body.dark .cochip{color:#fff}</style><div class="row" style="margin-bottom:12px">${box(S.rfqs.length,'كل الطلبات','#1f4e79')}${box(open.length,'مفتوحة','#2e7d32')}${box(over.length,'عدّى ميعادها','#c62828')}${box(soon.length,'ميعادها خلال 3 أيام','#e07b00')}${box(wait.length,'مفيش عروض لسه','#777')}${box(chqDue(),'شيكات مستحقة أو خلال 7 أيام','#6a1b9a')}</div>
 <div class="card"><h2>لوحة المتابعة</h2><div class="row" style="margin-bottom:6px"><label style="width:260px">الترتيب<select onchange="S.dashSort=this.value;save();render()"><option value="deliv" ${(S.dashSort||'deliv')==='deliv'?'selected':''}>حسب ميعاد التسليم (الأقرب أولاً)</option><option value="dead" ${S.dashSort==='dead'?'selected':''}>حسب آخر ميعاد للتقديم</option></select></label></div><div class="scroll"><table><tr><th>رقم الاستفسار</th><th>العميل / الموضوع</th><th>تاريخ الاستلام</th><th>آخر ميعاد للتقديم</th><th>ميعاد التسليم</th><th>المتبقي</th><th>طلبات اتبعتت للموردين</th><th>العروض الواصلة</th><th>البنود</th><th>الحالة</th><th></th></tr>
@@ -2540,7 +2546,7 @@ async function upRfq(inp){const fs=[...inp.files];inp.value='';if(!fs.length)ret
  if(isImgPdf(f)){const r=await readRfqFile(f);toast('');
   if(!r.items.length){await attach(R(),f);save();render();alert('ما لقتش بنود في '+f.name+'. الملف اتحفظ كمرفق، تقدر تكتب البنود يدوي أو تجرب صورة أوضح.');continue}
   await attach(R(),f);if(r.text)R().ocr=(R().ocr?R().ocr+'\n':'')+r.text;
-  REVI={items:r.items,meta:r.meta,how:r.how,note:r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':''};save();render()}
+  REVI={items:r.items,meta:r.meta,how:r.how,note:[r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':'',r.how==='AI'&&AIPAGES&&AIPAGES.total>AIPAGES.sent?('اتقريت أول '+AIPAGES.sent+' صفحة بس من '+AIPAGES.total+' - البنود اللي بعد كده ضيفها يدوي أو قسّم الملف.'):''].filter(Boolean).join(' ')};save();render()}
  else{await upRfqDoc({files:[f]});await attach(R(),f);save();render()}
  }catch(e){toast('');showErr(e)}}toast('');save();render()}
 async function upRfqAI(inp){const fs=[...inp.files];inp.value='';if(!fs.length)return;
@@ -2553,7 +2559,7 @@ async function upRfqAI(inp){const fs=[...inp.files];inp.value='';if(!fs.length)r
   if(!r){const t=await fileText(f);const p=t?parseRfqText(t):{meta:{},items:null};let its=p.items&&p.items.length?p.items:(t?parseText(t):[]);if(p.items&&p.items.length)await qtyPass(its);r={meta:p.meta,items:its,how:'OCR',text:t||''}}
   toast('');if(!r.items.length){await attach(R(),f);save();render();alert('ما لقتش بنود في '+f.name+'. الملف اتحفظ كمرفق وتقدر تكتب البنود يدوي.');continue}
   await attach(R(),f);if(r.text)R().ocr=(R().ocr?R().ocr+'\n':'')+r.text;
-  REVI={items:r.items,meta:r.meta,how:r.how,note:r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':''};save();render()}
+  REVI={items:r.items,meta:r.meta,how:r.how,note:[r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':'',r.how==='AI'&&AIPAGES&&AIPAGES.total>AIPAGES.sent?('اتقريت أول '+AIPAGES.sent+' صفحة بس من '+AIPAGES.total+' - البنود اللي بعد كده ضيفها يدوي أو قسّم الملف.'):''].filter(Boolean).join(' ')};save();render()}
  catch(e){toast('');showErr(e)}}toast('');save();render()}
 /* ---- via-company auto-detect from offer recipient email ---- */
 function viaDetect(text){const head=String(text||'').slice(0,6000).toLowerCase();if(!head)return '';
@@ -2577,6 +2583,56 @@ function delAllItems(){const r=R();if(!r||!r.items.length){toast('مفيش بن�
   S._itemsBak={rid:r.id,items:r.items};r.items=[];save();render();toast('اتحذفت كل البنود - فيه زرار تراجع فوق الجدول')}
 function undelAllItems(){const r=R();const b=S._itemsBak;if(!b||!r||b.rid!==r.id){toast('مفيش حاجة تتراجع عنها');return}
   r.items=b.items;S._itemsBak=null;save();render();toast('رجعت البنود')}
+
+parseJ=function(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('الرد مش JSON: "'+String(t||'').slice(0,120)+'"');return JSON.parse(t.slice(a,b+1))};
+
+// ════ تفتيح ألوان الأرقام في الداكن ════
+function dkc(c){try{if(!document.body.classList.contains('dark'))return c;const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return c;const n=parseInt(m[1],16);let r=n>>16&255,g=n>>8&255,b=n&255;const k=0.62;r=Math.round(r+(255-r)*k);g=Math.round(g+(255-g)*k);b=Math.round(b+(255-b)*k);return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)}catch(e){return c}}
+
+// ════ AI: صفحات أكتر + مراحل الخطأ واضحة ════
+let AIPAGES=null;
+fileToImages=async function(f){
+ if(isPdf(f)){pdfjsLib.GlobalWorkerOptions.workerSrc=pdfjsLib.GlobalWorkerOptions.workerSrc||blobUrl(srcText('pdf-worker'));const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;const out=[];
+  const CAP=12;AIPAGES={sent:Math.min(doc.numPages,CAP),total:doc.numPages};
+  for(let n=1;n<=Math.min(doc.numPages,CAP);n++){const pg=await doc.getPage(n);const vp=pg.getViewport({scale:1.5});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;out.push(await canvasToImg(c))}
+  return out}
+ AIPAGES=null;const d=await decodeImg(f);if(!d.w||!d.h)throw new Error('الصورة فاضية');const c=document.createElement('canvas');c.width=d.w;c.height=d.h;c.getContext('2d').drawImage(d.src,0,0);return [await canvasToImg(c)]}
+canvasToImg=async function(c){const MAX=1600;let w=c.width,h=c.height;const k=Math.min(1,MAX/Math.max(w,h));const o=document.createElement('canvas');o.width=Math.round(w*k);o.height=Math.round(h*k);const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(c,0,0,o.width,o.height);const b=await new Promise(r=>o.toBlob(r,'image/jpeg',0.8));return {mime:'image/jpeg',b64:await b64ofBlob(b)}}
+llmReadRfq=async function(f){
+ let imgs;try{imgs=await fileToImages(f)}catch(e){throw new Error('فشل تجهيز صفحات الـPDF على جهازك: '+(e&&e.message||e))}
+ const prompt='This is a customer request for quotation (RFQ / inquiry). Extract JSON: {"inquiry_no":string|null,"client":string|null,"client_short":string|null,"date":string|null,"due_date":string|null,"subject":string|null,"items":[{"no":string,"description":string,"qty":number|null,"unit":string|null}]}. Rules: copy each item description exactly as written, including model numbers, serial numbers, ratings, standards and dimensions, one source line per line separated by \\n; do not translate or summarize; qty is the value in the quantity column; do not list terms and conditions, delivery, payment or signatures as items; if the table has several items return all of them.';
+ let raw;try{raw=await callLLM({system:SYS_READ,turns:[{role:'user',text:prompt,images:imgs}],json:true})}catch(e){throw new Error('المزود رفض أو فشل: '+(e&&e.message||e))}
+ const j=parseJ(raw);
+ const items=(j.items||[]).filter(i=>i&&i.description).map((i,k)=>({id:uid(),no:String(i.no||k+1),desc:String(i.description),qty:(typeof i.qty==='number'&&i.qty>0)?i.qty:1,unit:i.unit||'',qflag:!(typeof i.qty==='number'&&i.qty>0),ai:true}));
+ return {meta:{no:j.inquiry_no?(/inq/i.test(j.inquiry_no)?j.inquiry_no:'INQ '+j.inquiry_no):'',client:j.client||'',short:j.client_short||'',deadline:j.due_date||'',subject:j.subject||''},items,how:'AI'}}
+
+// ════ AI: مهلة + إعادة ب backoff + fallback موديل + تخطي مفتاح ════
+const GEMFALL2=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-2.5-flash-lite'];
+const _isTransient=m=>/\b(429|503|500)\b|quota|rate.?limit|exhaust|high demand|overloaded/i.test(m);
+const _isModelGone=m=>/404|not found|NOT_FOUND|is not supported|no longer available/i.test(m);
+const _sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const _callOneRaw=callOne;
+callOne=async function(k,a){
+  const models=[...new Set([k.model||PMODEL[k.provider],...(k.provider==='gemini'?GEMFALL2:[])])];
+  let lastErr=null;
+  for(const m of models){
+    for(let att=0;att<2;att++){
+      try{const out=await Promise.race([_callOneRaw(Object.assign({},k,{model:m}),a),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout: المزود مردش خلال 20 ثانية')),20000))]);
+        if(m!==(k.model||PMODEL[k.provider])){try{const c=LL();const kk=c.keys.find(x=>x.id===k.id);if(kk)kk.model=m;saveLL(c)}catch(_){ };toast('الموديل اتغير تلقائيًا لـ '+m)}
+        return out}
+      catch(e){lastErr=e;const msg=String(e&&e.message||'');
+        if(/timeout/.test(msg)){throw e}                       /* مهلة = مشكلة شبكة/مزود: انتقل للمفتاح اللي بعده */
+        if(_isModelGone(msg)){break}                            /* الموديل مش موجود: جرب اللي بعده فورًا */
+        if(_isTransient(msg)){if(att===0){await _sleep(2500);continue}break}  /* 503/429: إعادة بعد backoff ثم موديل آخر */
+        throw e}                                                /* مفتاح غلط/صلاحيات: ارفع الخطأ للمفتاح اللي بعده */
+    }
+  }
+  throw lastErr}
+callLLM=async function(a){const c=LL();const ks=llKeys();if(!ks.length)throw new Error('مفيش مفتاح API شغال. حطه في الإعدادات > الذكاء الاصطناعي.');const errs=[];const now=Date.now();
+ const order=[...ks.filter(k=>!(c.cool[k.id]>now)),...ks.filter(k=>c.cool[k.id]>now)];
+ for(const k of order){try{const out=await callOne(k,a);LASTVIA={name:kname(k),model:k.model||PMODEL[k.provider],ts:Date.now()};if(errs.length)toast('اتحوّل لمفتاح تاني: '+kname(k)+' (الأول فشل)');return out}
+  catch(e){errs.push(kname(k)+': '+e.message);if(/\b(429|503)\b|quota|rate|exhaust|timeout|مهلة|high demand/i.test(String(e&&e.message||'')))c.cool[k.id]=Date.now()+60000;LASTVIA=null}}
+ throw new Error(errs.length>1?'كل المفاتيح فشلت:\n'+errs.join('\n'):errs[0])}
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
