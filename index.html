@@ -945,13 +945,15 @@ async function buildFin(r){const pid=rpid(r);const tpl=addFinCols(PRDOCS[pid].te
  const xml=tpl.head+fixT(fillTok(tpl.pre,m))+tpl.tblHead+rows+tpl.tblTail+totP+fixT(fillTok(tpl.post,m));z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
 const finName=r=>'Financial offer'+(rLang(r)==='ar'?' AR':'')+' - '+(r.no||'draft').replace(/[^\w\-]/g,'_');
-function finCheck(r){const F=finTotals(r);if(!r.finSup)return alert('اختار المورد المختار الأول.'),false;if(F.miss&&!confirm(F.miss+' بند من غير سعر. تكمل؟'))return false;return techCheck(r)}
+function finCheck(r){const F=finTotals(r);if(!r.finSup)return alert('اختار المورد المختار الأول (أو "إدخال يدوي").'),false;
+ if(r.finSup==='__manual__'){if(F.miss)return alert('في '+F.miss+' بند من غير سعر بيع. سعّر كل البنود يدوي الأول.'),false}
+ else if(F.miss&&!confirm(F.miss+' بند من غير سعر. تكمل؟'))return false;return techCheck(r)}
 async function issueFin(){const r=R();if(!finCheck(r))return;dl(await buildFin(r),finName(r)+'.docx');r.finAt=todayStr();save()}
 async function issueFinPdf(){const r=R();if(!finCheck(r))return;await printDoc(await buildFin(r),finName(r))}
-async function finPreview(){const e=document.getElementById('fpvbox');if(!e)return;if(!R().finSup){e.innerHTML='<div class="muted">اختار المورد الأول.</div>';return}e.innerHTML='<div class="muted">بيجهز المعاينة...</div>';try{const b=await buildFin(R());const box=document.createElement('div');await renderDoc(b,box);e.innerHTML='';e.appendChild(box)}catch(err){e.innerHTML='<div class="note">تعذر المعاينة: '+esc(err.message)+'</div>'}}
+async function finPreview(){const e=document.getElementById('fpvbox');if(!e)return;if(!R().finSup){e.innerHTML='<div class="muted">اختار المورد الأول (أو "إدخال يدوي").</div>';return}e.innerHTML='<div class="muted">بيجهز المعاينة...</div>';try{const b=await buildFin(R());const box=document.createElement('div');await renderDoc(b,box);e.innerHTML='';e.appendChild(box)}catch(err){e.innerHTML='<div class="note">تعذر المعاينة: '+esc(err.message)+'</div>'}}
 function tFin(){const r=R();const {res}=analyse(r);const F=finTotals(r);const pid=rpid(r);
  return `<div class="card"><h2>إصدار العرض المالي</h2><div class="note">العرض المالي بيتعمل من نفس قالب العرض الفني للشركة المختارة (نفس الهيدر والختم والتوقيع) مع عمودين زيادة: Unit Price و Total. مفيش قالب منفصل. الأسعار بتتحسب من عرض المورد المختار + هامش الربح بعملة الأساس، وتقدر تعدل سعر أي بند يدوي.</div>
-<div class="row">${compSel("R().company=this.value;save();render()",pid)}<label>المورد المختار<select onchange="R().finSup=this.value;save();render()"><option value="">اختر</option>${res.map(x=>`<option value="${x.q.id}" ${r.finSup===x.q.id?'selected':''}>${esc(x.q.supplier)}</option>`).join('')}</select></label>
+<div class="row">${compSel("R().company=this.value;save();render()",pid)}<label>المورد المختار<select onchange="R().finSup=this.value;save();render()"><option value="">اختر</option>${res.map(x=>`<option value="${x.q.id}" ${r.finSup===x.q.id?'selected':''}>${esc(x.q.supplier)}</option>`).join('')}<option value="__manual__" ${r.finSup==='__manual__'?'selected':''}>إدخال يدوي — من غير عرض مورد</option></select></label>
 <label>هامش الربح %<input style="width:90px" value="${esc(r.margin||'')}" oninput="R().margin=this.value;save()" onchange="render()"></label><label>العملة المكتوبة في العرض<input style="width:90px" value="${esc(r.finCur||S.baseCur)}" oninput="R().finCur=this.value;save()"></label>
 <label>ضريبة القيمة المضافة<select onchange="R().finVatMode=this.value;save();render()">${[['excl','غير شاملة (في الشروط بس)'],['add','تضاف على الإجمالي (زي هامش الربح)'],['incl','شاملة الضريبة']].map(o=>`<option value="${o[0]}" ${vatMode(r)===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label>
 <label>نسبة الضريبة %<input style="width:70px" value="${esc(vatPc(r))}" oninput="R().finVat=this.value;save()" onchange="render()"></label>
@@ -1555,7 +1557,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291428';
+const BUILD_ID='202611291450';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2380,7 +2382,7 @@ ${r.items.map(it=>{const p=(q.p[it.id]||{});const a=autoMatch(it,p.offered);retu
 <td style="width:130px"><select onchange="setP(${qi},'${it.id}','comp',this.value);render()"><option value="">لم تُراجع</option><option value="ok" ${p.comp==='ok'?'selected':''}>مطابق</option><option value="part" ${p.comp==='part'?'selected':''}>مطابق جزئياً</option><option value="no" ${p.comp==='no'?'selected':''}>غير مطابق</option></select></td>
 <td style="width:140px" class="muted">${a==null?'-':Math.round(a*100)+'% من أكواد/أرقام المطلوب موجودة'}</td></tr>`}).join('')}</table></div></div>`}
 /* ---- customer canonical names + issuing-company chip ---- */
-function custNorm(s){return String(s||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[^a-z0-9\u0600-\u06ff]+/g,' ').replace(/\s+/g,' ').trim()}
+function custNorm(s){return String(s||'').toLowerCase().replace(/\([^)]*\)?/g,' ').replace(/[^a-z0-9\u0600-\u06ff]+/g,' ').replace(/\s+/g,' ').trim()}
 function custBaseKey(n){return custNorm(n)}
 function custCanon(name){const n=String(name||'').trim();if(!n)return '';S.custAlias=S.custAlias||{};const base=custBaseKey(n);
  if(S.custAlias[base])return S.custAlias[base];
@@ -2789,40 +2791,59 @@ const _qtyPassX=qtyPass;qtyPass=async function(items){if(!items||!items.length)r
 
 // ════ تنضيف العملاء المكررين: دمج بالاسم المطبّع + حذف الفاضي ════
 function custKeys(n){const ks=[custBaseKey(n)||String(n||'').toLowerCase()];
- (String(n||'').match(/\(([^)]{2,30})\)/g)||[]).forEach(p=>{const k=custBaseKey(p.replace(/[()]/g,''));if(k)ks.push(k)});
+ (String(n||'').match(/\(([^)]{2,30})\)?/g)||[]).forEach(p=>{const k=custBaseKey(p.replace(/[()]/g,''));if(k)ks.push(k)});
  return [...new Set(ks)]}
+function custTokSet(n){return new Set(custNorm(n).split(' ').filter(Boolean))}
+function custLink(a,b){const ka=custKeys(a.n),kb=custKeys(b.n);
+ if(ka.some(k=>kb.includes(k)))return true;
+ const na=custBaseKey(a.n),nb=custBaseKey(b.n);if(!na||!nb)return false;
+ if(a.s&&custNorm(a.s)===nb)return true;
+ if(b.s&&custNorm(b.s)===na)return true;
+ const pair=na.length<=nb.length?[na,nb]:[nb,na];const A=custTokSet(pair[0]),B=custTokSet(pair[1]);
+ if(pair[0].length>=4&&A.size<B.size&&[...A].every(t=>B.has(t)))return true;
+ return false}
 function custClean(){S.customers=S.customers||[];const before=S.customers.length;
  const list=S.customers.filter(c=>((c.name||'')+'').trim());
- const by={},out=[];
- list.forEach(c=>{const ks=custKeys(c.name);const hit=ks.map(k=>by[k]).find(Boolean);
-  if(!hit){ks.forEach(k=>{by[k]=c});out.push(c)}
-  else{const a=hit;if(!a.short&&c.short)a.short=c.short;if(!a.ar&&c.ar)a.ar=c.ar;
-   a.aliases=[...new Set([...(a.aliases||[]),c.name,...(c.aliases||[])].filter(v=>v&&v!==a.name))];
-   ks.forEach(k=>{by[k]=a})}});
+ const par=list.map((_,i)=>i);const find=i=>par[i]===i?i:(par[i]=find(par[i]));
+ for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)if(custLink({n:list[i].name,s:list[i].short},{n:list[j].name,s:list[j].short})){const a=find(i),b=find(j);if(a!==b)par[a]=b}
+ const cl={};list.forEach((c,i)=>{const r=find(i);(cl[r]=cl[r]||[]).push(c)});
+ const out=Object.values(cl).map(m=>{m.sort((a,b)=>String(b.name||'').length-String(a.name||'').length);const a=m[0];
+  m.slice(1).forEach(c=>{if(!a.short&&c.short)a.short=c.short;if(!a.ar&&c.ar)a.ar=c.ar});
+  a.aliases=[...new Set([...(a.aliases||[]),...m.slice(1).flatMap(c=>[c.name,...(c.aliases||[])])].filter(v=>v&&v!==a.name))];
+  return a});
  S.customers=out;const removed=before-out.length;if(removed)save();return removed}
 const _tListsC=tLists;tLists=function(){custClean();return _tListsC()};
 const _bootC=boot;boot=function(){_bootC();try{custClean()}catch(e){}};
 
 /* ================= v5y: clients tab — one row per deduped client, his requests sorted newest first, submitted/pending filter ================= */
-function clGroups(){const g={};
- (S.customers||[]).forEach(c=>{const n=String(c.name||'').trim();if(!n)return;const b=custBaseKey(n);const e=g[b]=g[b]||{base:b,name:'',short:'',ar:'',reqs:[]};
-  e.name=custCanon(n)||n;if(c.short&&!e.short)e.short=c.short;if(c.ar&&!e.ar)e.ar=c.ar});
- (S.rfqs||[]).forEach(r=>{const n=String(r.client||'').trim();if(!n)return;const b=custBaseKey(n);const e=g[b]=g[b]||{base:b,name:'',short:'',ar:'',reqs:[]};
-  if(!e.name)e.name=custCanon(n)||n;e.reqs.push(r)});
- return Object.values(g).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'))}
+function clGroups(){
+ const ents=[];(S.customers||[]).forEach(c=>{const n=String(c.name||'').trim();if(n)ents.push({n,s:c.short||'',c})});
+ (S.rfqs||[]).forEach(r=>{const n=String(r.client||'').trim();if(n)ents.push({n,s:'',r})});
+ const par=ents.map((_,i)=>i);const find=i=>par[i]===i?i:(par[i]=find(par[i]));
+ for(let i=0;i<ents.length;i++)for(let j=i+1;j<ents.length;j++)if(custLink(ents[i],ents[j])){const a=find(i),b=find(j);if(a!==b)par[a]=b}
+ const cl={};ents.forEach((e,i)=>{const r=find(i);(cl[r]=cl[r]||[]).push(e)});
+ return Object.values(cl).map(m=>{const custs=m.filter(e=>e.c).map(e=>e.c);const reqs=[...new Set(m.filter(e=>e.r).map(e=>e.r))];
+  let name='';custs.forEach(c=>{if(!name||String(c.name||'').length>name.length)name=c.name});
+  if(!name)name=m[0].n;const can=custCanon(name);if(can)name=can;
+  const e={base:custBaseKey(name),name,short:'',ar:'',aliases:[],reqs};
+  custs.forEach(c=>{if(!e.short&&c.short)e.short=c.short;if(!e.ar&&c.ar)e.ar=c.ar});
+  e.aliases=[...new Set(m.map(x=>x.n).concat(custs.flatMap(c=>c.aliases||[])).filter(v=>v&&v!==e.name))];
+  return e}).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'))}
 function clSt(r){const n=rStatus(r);const o=statObj(n);const k=o?o.k:'';
  if(k==='cancel')return 'cancel';
  if(o&&o.qc)return 'sub';
  return 'pend'}
 function clCounts(e){const c={sub:0,pend:0,cancel:0};e.reqs.forEach(r=>c[clSt(r)]++);return c}
-function clOpen(b){S.clView=S.clView||{};S.clView.key=b;save();render()}
+function clOpen(b){const g=clGroups().find(e=>e.base===b||custKeys(e.name).includes(b)||(e.aliases||[]).some(a=>custKeys(a).includes(b)));S.clView=S.clView||{};S.clView.key=g?g.base:b;save();render()}
 function clFilt(f){S.clView.f=f;save();render()}
 function clGo(id){S.cur=id;S.tab='rfq';save();render()}
-function clStTag(r){const st=clSt(r);const n=rStatus(r);
- return st==='sub'?'<span class="tag t-ok">'+esc(n)+'</span>':st==='cancel'?'<span class="tag t-no">'+esc(n)+'</span>':'<span class="tag t-pend">'+esc(n)+'</span>'}
-function tClients(){const v=S.clView=S.clView||{key:'',f:'all'};const gs=clGroups();
+function clOfferD(r){const t=!!r.techAt,f=!!r.finAt;if(t&&f)return 'فني + مالي';if(t)return 'فني بس';if(f)return 'مالي بس';return ''}
+function clStTag(r){const st=clSt(r);const n=rStatus(r);const d=st==='sub'?clOfferD(r):'';const lbl=esc(n)+(d?' — '+d:'');
+ return st==='sub'?'<span class="tag t-ok">'+lbl+'</span>':st==='cancel'?'<span class="tag t-no">'+lbl+'</span>':'<span class="tag t-pend">'+lbl+'</span>'}
+function clQC(r){const nq=r.quotes.length,s=+r.sentCount||0;return nq?'وصل '+nq+(s?' من '+s:''):'<span class="muted">لسه</span>'}
+function tClients(){custClean();const v=S.clView=S.clView||{key:'',f:'all'};const gs=clGroups();
  const sel=gs.find(e=>e.base===v.key);
- const list=`<div class="card"><h2>العملاء (${gs.length})</h2><div class="note">كل عميل سطر واحد (الأسماء اللي بتختلف في أقواس أو علامات بس بتتحسب عميل واحد). دوس "طلباته" عشان تشوف كل طلبات التسعير بتاعته.</div><div class="scroll"><table><tr><th>العميل</th><th>المختصر</th><th>طلباته</th><th>اتقدّم</th><th>مستني</th><th></th></tr>${gs.map(e=>{const c=clCounts(e);return `<tr${v.key===e.base?' class="warn"':''}><td><b>${esc(e.name)}</b>${e.ar?'<div class="muted">'+esc(e.ar)+'</div>':''}</td><td>${esc(e.short)}</td><td>${e.reqs.length||'-'}</td><td>${c.sub?'<span class="tag t-ok">'+c.sub+'</span>':'-'}</td><td>${c.pend?'<span class="tag t-pend">'+c.pend+'</span>':'-'}</td><td><button class="b s ${v.key===e.base?'':'o'}" onclick="clOpen('${e.base}')">${v.key===e.base?'مفتوح':'طلباته'}</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">مفيش عملاء لسه.</td></tr>'}</table></div></div>`;
+ const list=`<div class="card"><h2>العملاء (${gs.length})</h2><div class="note">كل عميل سطر واحد (الأسماء اللي بتختلف في أقواس أو علامات بس بتتحسب عميل واحد). دوس "طلباته" عشان تشوف كل طلبات التسعير بتاعته.</div><div class="scroll"><table><tr><th>العميل</th><th>المختصر</th><th>طلباته</th><th>اتقدّم</th><th>مستني</th><th></th></tr>${gs.map(e=>{const c=clCounts(e);return `<tr${v.key===e.base?' class="warn"':''}><td><b>${esc(e.name)}</b>${e.ar?'<div class="muted">'+esc(e.ar)+'</div>':''}${e.aliases.length?'<div class="muted" style="font-size:11px">اتدمج من: '+e.aliases.slice(0,3).map(esc).join('، ')+(e.aliases.length>3?'…':'')+'</div>':''}</td><td>${esc(e.short)}</td><td>${e.reqs.length||'-'}</td><td>${c.sub?'<span class="tag t-ok">'+c.sub+'</span>':'-'}</td><td>${c.pend?'<span class="tag t-pend">'+c.pend+'</span>':'-'}</td><td><button class="b s ${v.key===e.base?'':'o'}" onclick="clOpen('${e.base}')">${v.key===e.base?'مفتوح':'طلباته'}</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">مفيش عملاء لسه.</td></tr>'}</table></div></div>`;
  if(!sel)return list+`<div class="card"><p class="muted">اختار عميل من القايمة فوق عشان تشوف طلباته.</p></div>`;
  const fb=v.f||'all';
  const rows=sel.reqs.map((r,i)=>({r,i})).filter(x=>fb==='all'||clSt(x.r)===fb)
@@ -2831,9 +2852,85 @@ function tClients(){const v=S.clView=S.clView||{key:'',f:'all'};const gs=clGroup
  const fBtn=(k,t)=>`<button class="b s ${fb===k?'':'o'}" onclick="clFilt('${k}')">${t}</button>`;
  return list+`<div class="card"><h2>طلبات ${esc(sel.name)} (${sel.reqs.length})</h2>
  <div class="row" style="margin-bottom:8px">${fBtn('all','الكل ('+sel.reqs.length+')')}${fBtn('sub','اتقدّم العرض ('+c.sub+')')}${fBtn('pend','مستني ('+c.pend+')')}</div>
- <div class="scroll"><table><tr><th>رقم الاستفسار</th><th>التاريخ</th><th>الموضوع</th><th>آخر ميعاد</th><th>البنود</th><th>العروض</th><th>الحالة</th><th></th></tr>
- ${rows.map(({r})=>`<tr><td><b>${esc(r.no||'بدون رقم')}</b></td><td>${esc(r.date||'-')}</td><td style="max-width:280px">${esc(r.subject||'')}</td><td>${esc(r.deadline||'-')}</td><td>${r.items.length}</td><td>${r.quotes.length||'-'}</td><td>${clStTag(r)}</td><td><button class="b s" onclick="clGo('${r.id}')">فتح</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">مفيش طلبات مطابقة للفلتر ده.</td></tr>'}</table></div>
+ <div class="scroll"><table><tr><th>رقم الاستفسار</th><th>التاريخ</th><th>الموضوع</th><th>آخر ميعاد</th><th>البنود</th><th>عروض الموردين</th><th>الحالة</th><th></th></tr>
+ ${rows.map(({r})=>`<tr><td><b>${esc(r.no||'بدون رقم')}</b></td><td>${esc(r.date||'-')}</td><td style="max-width:280px">${esc(r.subject||'')}</td><td>${esc(r.deadline||'-')}</td><td>${r.items.length}</td><td>${clQC(r)}</td><td>${clStTag(r)}</td><td><button class="b s" onclick="clGo('${r.id}')">فتح</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">مفيش طلبات مطابقة للفلتر ده.</td></tr>'}</table></div>
  <p class="muted">الترتيب: الأحدث أولًا بتاريخ الاستفسار. "اتقدّم العرض" = حالة "اتقدم العرض" أو أبعد (اتقبل، اتشترى، اتشحن... إلخ) — بتتحدد تلقائيًا لما ينزل عرض فني أو مالي، أو يدويًا من خانة الحالة في الطلب. الملغي بيظهر في "الكل" بس.</p></div>`}
+
+/* ================= v5z: login screen redesign — side panel (AR right / EN left) + language toggle + animated offline gradient ================= */
+const LKL='om_login_lang';
+function lkLang(){const v=localStorage.getItem(LKL);return v==='en'?'en':'ar'}
+let _lkLast=null;
+function lkSetLang(v){localStorage.setItem(LKL,v);if(_lkLast)_lkLast();else boot()}
+(function(){const st=document.createElement('style');st.textContent=`
+#lock.lk{position:fixed;inset:0;z-index:1000;display:flex;overflow:auto;background:linear-gradient(120deg,#0b1f33,#164a75,#1f6fb2,#0f2b46);background-size:320% 320%;animation:lkG 26s ease-in-out infinite}
+@keyframes lkG{0%{background-position:0% 40%}50%{background-position:100% 60%}100%{background-position:0% 40%}}
+#lock.lk::before,#lock.lk::after{content:'';position:fixed;border-radius:50%;pointer-events:none;filter:blur(70px);opacity:.45}
+#lock.lk::before{width:46vmax;height:46vmax;background:#2a86d6;top:-14vmax;inset-inline-end:-10vmax;animation:lkB1 30s ease-in-out infinite}
+#lock.lk::after{width:38vmax;height:38vmax;background:#0d3a63;bottom:-12vmax;inset-inline-start:-8vmax;animation:lkB2 34s ease-in-out infinite}
+@keyframes lkB1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-6vmax,5vmax) scale(1.12)}}
+@keyframes lkB2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(5vmax,-4vmax) scale(1.08)}}
+.lk-row{position:relative;display:flex;width:100%;min-height:100vh;z-index:1}
+.lk-panel{width:min(470px,100%);background:#f7fafd;display:flex;flex-direction:column;justify-content:center;padding:30px 40px;box-shadow:0 0 70px #0009;overflow:auto}
+.lk-in{width:100%;max-width:390px;margin:0 auto}
+.lk-brand{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#eaf3fc;text-align:center;padding:34px;gap:10px}
+.lk-brand .lk-t{font-size:52px;font-weight:800;letter-spacing:4px;direction:ltr}
+.lk-brand .lk-s{font-size:17px;opacity:.92;max-width:420px;line-height:1.7}
+.lk-brand .lk-e{margin-top:14px;font-size:13px;opacity:.75;border:1px solid #ffffff44;border-radius:20px;padding:6px 16px}
+.lk-lang{position:fixed;top:14px;inset-inline-start:14px;z-index:1002;background:#ffffff22;color:#fff;border:1px solid #ffffff55;border-radius:20px;padding:6px 16px;cursor:pointer;font-family:inherit;font-size:14px;backdrop-filter:blur(4px)}
+.lk-lang:hover{background:#ffffff38}
+@media(max-width:860px){.lk-brand{display:none}.lk-panel{width:100%;padding:26px 20px}}
+.lk-panel h2{margin:0 0 8px}
+.lk-panel label{display:block;margin-top:8px}
+.lk-panel input{width:100%;box-sizing:border-box}
+`;document.head.appendChild(st)})();
+const LKT={
+ setupT:['إنشاء حساب المدير','Create the admin account'],
+ setupD:['أول مرة: اعمل اسم مستخدم وكلمة سر.','First run: choose a username and a password.'],
+ setupL:['<b>هنقفل بياناتك الحالية بالتشفير وتتحول تلقائياً.</b>','<b>Your existing data will be encrypted and migrated automatically.</b>'],
+ user:['اسم المستخدم','Username'],
+ pass:['كلمة السر','Password'],
+ pass6:['كلمة السر (6 حروف على الأقل)','Password (at least 6 characters)'],
+ pass2:['تأكيد كلمة السر','Confirm password'],
+ create:['إنشاء وفتح البرنامج','Create & open'],
+ loginT:['تسجيل الدخول','Sign in'],
+ loginB:['دخول','Sign in'],
+ forgot:['نسيت كلمة السر؟','Forgot your password?'],
+ forgotT:['استرجاع الدخول','Account recovery'],
+ forgotD:['اكتب اسم المستخدم وكود الاسترجاع اللي حفظته وكلمة سر جديدة. لو مفيش كود: المدير يقدر يعمل Reset من الإعدادات، ولو انت المدير الوحيد ومعاكش الكود، البيانات المشفرة مش هتتفتح (استورد النسخة الاحتياطية بعد ما تمسح بيانات المتصفح).','Enter your username, the recovery code you saved, and a new password. No code? An admin can reset it from Settings; if you are the only admin with no code, the encrypted data cannot be opened (wipe the browser data, then import your backup).'],
+ recCode:['كود الاسترجاع','Recovery code'],
+ newPass:['كلمة السر الجديدة','New password'],
+ change:['تغيير كلمة السر','Change password'],
+ back:['رجوع','Back'],
+ recT:['كود الاسترجاع (بيظهر مرة واحدة)','Recovery code (shown once)'],
+ recD:['لو نسيت كلمة السر ده الطريق الوحيد لفتح بياناتك. احفظه في مكان آمن (ورقة أو مدير كلمات سر) <b>بعيد عن الجهاز ده</b>.','If you forget your password this is the only way back in. Keep it somewhere safe (paper or a password manager) <b>away from this device</b>.'],
+ recDl:['تنزيل كملف','Download file'],
+ recCp:['نسخ','Copy'],
+ recOk:['حفظت الكود','I saved the code'],
+ enter:['ادخل البرنامج','Enter'],
+ done:['تم','Done'],
+ recNewT:['كود الاسترجاع الجديد','New recovery code'],
+ recNewD:['احفظه دلوقتي: مش هيظهر تاني.','Save it now: it will not be shown again.'],
+ recSaved:['حفظته','Saved'],
+ tag:['نظام متكامل لإدارة الاستفسارات والتسعير والعروض','An integrated system for RFQs, pricing and quotations'],
+ enc:['تخزين مشفّر','Encrypted storage'],
+ honest:['<b>ملحوظة صريحة:</b> القفل ده بيحمي البيانات والمفاتيح المتخزنة على الجهاز دي بتشفير (AES-256) بمفتاح مشتق من كلمة السر، وده كفاية ضد حد بيفتح الجهاز أو المتصفح بالصدفة. لكن البرنامج ملف واحد من غير سيرفر، فمش بديل لأمان سيرفر حقيقي: حد عنده الملف ومهارة تقنية يقدر يعدّل الملف نفسه. <b>لو نسيت كلمة السر وكود الاسترجاع، بيانات المتصفح بتضيع</b> (النسخة الاحتياطية JSON هي الحل).','<b>An honest note:</b> this lock protects the data and keys stored on this device with AES-256 encryption, using a key derived from your password - enough against someone casually opening the device or browser. But the program is a single file with no server, so it is no substitute for real server security: anyone with the file and technical skill could modify the file itself. <b>If you forget both your password and recovery code, the browser data is lost</b> (your JSON backup is the answer).']};
+const t=k=>LKT[k][lkLang()==='en'?1:0];
+lockCard=function(inner){const e=lockEl();e.style.cssText='';e.className='lk';e.dir=lkLang()==='en'?'ltr':'rtl';
+ const lg=lkLang()==='en'?'عربي':'English';
+ e.innerHTML=`<button class="lk-lang" onclick="lkSetLang('${lkLang()==='en'?'ar':'en'}')">${lg}</button><div class="lk-row"><div class="lk-panel"><div class="lk-in"><div style="display:flex;justify-content:center;align-items:center;gap:12px;direction:ltr;margin:-2px 0 12px"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImdDIiB4MT0iMCIgeTE9IjEiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMGY3NjZlIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjJkM2VlIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNDgiIGZpbGw9InVybCgjZ0MpIi8+PHBvbHlsaW5lIHBvaW50cz0iMjQsNzIgNTAsMjQgNzYsNzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIzOCw3MiA1MCw1MiA2Miw3MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGIzYjRhIiBzdHJva2Utb3BhY2l0eT0iLjU1IiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMjQiIHI9IjYiIGZpbGw9IiNmZGU2OGEiLz48L3N2Zz4=" width="52" height="52" alt="OM Apex" style="display:block"><span style="font-family:Segoe UI,DejaVu Sans,Arial;font-size:30px;letter-spacing:5px;line-height:1;direction:ltr;unicode-bidi:isolate;white-space:nowrap"><span style="font-weight:300;color:#0f3d4a">OM</span> <span style="font-weight:800;color:#0891b2">APEX</span></span></div>${inner}${typeof syncLockLink==='function'?syncLockLink(inner):''}</div></div><div class="lk-brand"><div style="margin-bottom:10px"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImdDIiB4MT0iMCIgeTE9IjEiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMGY3NjZlIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjJkM2VlIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNDgiIGZpbGw9InVybCgjZ0MpIi8+PHBvbHlsaW5lIHBvaW50cz0iMjQsNzIgNTAsMjQgNzYsNzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIzOCw3MiA1MCw1MiA2Miw3MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGIzYjRhIiBzdHJva2Utb3BhY2l0eT0iLjU1IiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMjQiIHI9IjYiIGZpbGw9IiNmZGU2OGEiLz48L3N2Zz4=" width="110" height="110" alt="OM Apex" style="display:block"></div><div class="lk-t">OM APEX</div><div class="lk-s">${t('tag')}</div><div class="lk-e">🔒 ${t('enc')}</div></div></div>`};
+showLogin=function(){_lkLast=showLogin;lockCard(`<h2 style="color:#1f4e79">${t('loginT')}</h2><label>${t('user')}<input id="lu" autocomplete="username"></label><label>${t('pass')}<input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></label>
+<div id="lerr" style="color:#c62828;min-height:20px;margin-top:6px"></div><button class="b" style="width:100%;padding:10px" onclick="doLogin()">${t('loginB')}</button><p style="text-align:center"><a href="#" onclick="showForgot();return false">${t('forgot')}</a></p><div class="note" style="font-size:12px">${t('honest')}</div>`)};
+showSetup=function(legacy){_lkLast=()=>showSetup(legacy);lockCard(`<h2 style="color:#1f4e79">${t('setupT')}</h2><p class="muted">${t('setupD')} ${legacy?t('setupL'):''}</p>
+<label>${t('user')}<input id="lu" autocomplete="username"></label><label>${t('pass6')}<input id="lp" type="password" autocomplete="new-password"></label><label>${t('pass2')}<input id="lp2" type="password" autocomplete="new-password"></label>
+<div class="note" style="font-size:12px">${t('honest')}</div><div id="lerr" style="color:#c62828;min-height:18px"></div><button class="b g" style="width:100%;padding:10px" onclick="doSetup(${legacy?1:0})">${t('create')}</button>`)};
+showForgot=function(){_lkLast=showForgot;lockCard(`<h2 style="color:#1f4e79">${t('forgotT')}</h2><p class="muted">${t('forgotD')}</p>
+<label>${t('user')}<input id="lu"></label><label>${t('recCode')}<input id="lc" dir="ltr" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"></label><label>${t('newPass')}<input id="lp" type="password"></label>
+<div id="lerr" style="color:#c62828;min-height:20px"></div><button class="b g" style="width:100%;padding:10px" onclick="doRecover()">${t('change')}</button><p style="text-align:center"><a href="#" onclick="showLogin();return false">${t('back')}</a></p>`)};
+showRecovery=function(code,first){_lkLast=()=>showRecovery(code,first);lockCard(`<h2 style="color:#c62828">${t('recT')}</h2><p>${t('recD')}</p>
+<div style="font:bold 22px monospace;direction:ltr;text-align:center;background:#e8eef6;border-radius:8px;padding:14px;letter-spacing:2px;user-select:all">${code}</div>
+<div class="row" style="margin:10px 0"><button class="b o" onclick="dl(new Blob(['OM Apex recovery code\\n${code}\\n'],{type:'text/plain'}),'recovery-code.txt')">${t('recDl')}</button><button class="b o" onclick="navigator.clipboard&&navigator.clipboard.writeText('${code}')">${t('recCp')}</button></div>
+<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="rsv" onchange="rgo.disabled=!this.checked"> ${t('recOk')}</label><button id="rgo" class="b g" style="width:100%;padding:10px;margin-top:10px" disabled onclick="enterApp()">${first?t('enter'):t('done')}</button>`)};
+showRecoveryInline=function(code){lockCard(`<h2 style="color:#c62828">${t('recNewT')}</h2><div style="font:bold 22px monospace;direction:ltr;text-align:center;background:#e8eef6;border-radius:8px;padding:14px;user-select:all">${code}</div><p>${t('recNewD')}</p><button class="b g" style="width:100%" onclick="document.getElementById('lock').remove()">${t('recSaved')}</button>`)};
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
