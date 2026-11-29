@@ -1557,7 +1557,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291916';
+const BUILD_ID='202611292138';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -3084,6 +3084,33 @@ synSignIn=async function(interactive){
   try{OMSave.openAuth(url)}catch(e){clearTimeout(t);rej(new Error('تعذر فتح المتصفح لتسجيل الدخول.'))}
  });
 };
+})();
+
+/* ===== v5z3: clearer AI errors (invalid key / permission / quota / model / blocked network / timeout) ===== */
+(function(){
+const _co=callOne;
+async function probe(url){try{const c=new AbortController();const t=setTimeout(()=>c.abort(),6000);await fetch(url,{mode:'no-cors',cache:'no-store',signal:c.signal});clearTimeout(t);return true}catch(e){return false}}
+const HOST={gemini:'https://generativelanguage.googleapis.com/',openai:'https://api.openai.com/',claude:'https://api.anthropic.com/'};
+function classify(p,msg){
+ const nm=PNAME[p]||p;
+ if(/timeout/i.test(msg))return null;
+ if(/\b400\b/.test(msg)&&/api key not valid|API_KEY_INVALID|invalid api key|api key.*invalid/i.test(msg))return '❌ المفتاح غلط أو ناقص ('+nm+'): انسخه تاني كامل من لوحة المزود من غير مسافات.';
+ if(/\b(401)\b|invalid x-api-key|incorrect api key|authentication/i.test(msg))return '❌ المفتاح مرفوض ('+nm+'): غلط أو اتلغى. '+msg;
+ if(/\b403\b|permission|PERMISSION_DENIED|has not been used|disabled|SERVICE_DISABLED/i.test(msg))return '⛔ المفتاح مالوش صلاحية ('+nm+'): ممكن الـAPI مش مفعّلة على المشروع أو المفتاح مقيّد بموقع/تطبيق تاني. '+msg;
+ if(/FAILED_PRECONDITION|location is not supported|not available in your country/i.test(msg))return '🌍 المزود مش متاح في بلدك/شبكتك ('+nm+'). جرّب VPN أو مفتاح من مزود تاني. '+msg;
+ if(/\b429\b|quota|rate.?limit|exhaust/i.test(msg))return '⏳ الحصة المجانية خلصت أو طلبات كتير ('+nm+'): استنى شوية أو استخدم مفتاح تاني. '+msg;
+ if(/\b404\b|not found|NOT_FOUND/i.test(msg))return '🔎 الموديل مش موجود عند المزود ('+nm+'): غيّر الموديل من الإعدادات. '+msg;
+ return null}
+callOne=async function(k,a){
+ try{return await _co(k,a)}
+ catch(e){
+  const msg=String(e&&e.message||e);const p=k.provider;
+  if(e&&e.net){const ok=await probe(HOST[p]);throw new Error('🚫 الطلب ما وصلش لـ'+(PNAME[p]||p)+(ok?'':' والشبكة مش بتوصّل للموقع ده')+': ممكن إضافة حظر إعلانات/خصوصية أو VPN أو فايروول أو الشبكة بتحجب '+HOST[p].replace('https://','').replace('/','')+'. جرّب تبويب خفي من غير إضافات أو شبكة تانية.')}
+  if(/timeout/i.test(msg)){
+   const ok=await probe(HOST[p]);
+   throw new Error(ok?'⌛ '+(PNAME[p]||p)+' واصل بس مردش في الوقت: جرّب تاني بعد شوية أو موديل تاني. ('+msg+')':'🚫 '+(PNAME[p]||p)+' مش بيرد: الاتصال بـ'+HOST[p].replace('https://','').replace('/','')+' متعلّق أو متحجب من جهازك/شبكتك (إضافة حظر، VPN، فايروول، أو الـISP). جرّب تبويب خفي من غير إضافات أو شبكة تانية. ('+msg+')')}
+  const c=classify(p,msg);if(c){const er=new Error(c);er.status=e&&e.status;throw er}
+  throw e}};
 })();
 
 /* ---------- supplier finder ---------- */
