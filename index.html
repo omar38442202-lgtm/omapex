@@ -1557,7 +1557,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291454';
+const BUILD_ID='202611291641';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -1592,10 +1592,37 @@ const _listsEnsure0=listsEnsure;listsEnsure=function(){cosEnsure();return _lists
  and the big supplier email DB (supplier finder iframe, mounted lazily).
  All matching is local token matching; nothing leaves the device. Selection is
  stored on the RFQ (r.sugSel) so it survives render/reload. */
-const SUGSTOP=new Set(['the','and','for','with','من','في','على','الى','إلى','عن','pcs','pcs.','set','sets','piece','pieces','qty','unit','each','new','used','required','requirement','supply','or','eq','equivalent']);
+/* v5k1: item-term matching. Generic business words (manufacturer, plant, mill, company...) never
+ count; industry/plant context words (boiler, steam, steel...) only support a match; a row must match at
+ least one word that describes the item itself (product type, model/part code, part name, technical term). */
+const SUGSTOP=new Set(('the and for with from per into or of to in on at by as is are be this that all any our your their its not no yes also etc '+
+'manufacturer manufacturers manufacture manufactures manufactured manufacturing maker makers made factory factories plant plants site sites works workshop workshops mill mills rolling production producer producers '+
+'company companies co ltd limited llc inc corp corporation group holding holdings trading trade trader import imports importer export exports exporter vendor vendors '+
+'supplier suppliers supply distributor distribution dealer dealers agent agents agency representative office branch '+
+'service services solution solutions system systems equipment equipments machine machines machinery spare spares part parts component components assembly assemblies '+
+'item items product products material materials technical technology engineering engineer general international global local national regional '+
+'new used original oem brand brands model models type types size sizes serial nos '+
+'price prices quote quotes quotation quotations offer offers inquiry enquiry tender purchase procurement order orders delivery shipping packing payment payments '+
+'certificate certificates standard standards specification specifications drawing drawings qty quantity pcs set sets piece pieces unit units each '+
+'repair repairs maintenance refurbishment overhaul serviceable replacement replacements '+
+'consists consist consisting includes include including included complete supplied required requirement requirements according approx approximately '+
+'no number ref rev page date sheet length width height diameter thickness weight capacity max min working total duty '+
+'kg mm cm mt ton tons meter meters metre metres hour hours day days week weeks month months year years vac vdc hz kw hp bar mpa deg temp '+
+'egypt egyptian italy italian germany german china chinese india indian usa american turkey turkish uk british france french spain spanish japan japanese korea taiwan netherlands dutch denmark swedish sweden belgium poland brazil mexico canada uae saudi qatar kuwait oman bahrain jordan morocco tunisia algeria libya sudan syria iraq yemen '+
+'شركة شركه مؤسسة مؤسسه مصنع مصانع ورشة ورش توريد توريدات تجارة تجارى تجاري استيراد تصدير وكيل وكلاء وكالة موزع موزعين صناعة صناعات هندسة هندسية للهندسة اعمال أعمال خدمات خدمة منتج منتجات معدات مكن ماكينات ماكينة قطعة قطع غيار بند بنود عرض عروض سعر أسعار اسعار طلب طلبات محلى محلي دولى دولي عام شريك مورد موردين مستورد مصدر كمية عدد وحدة وحدات قطر طول سماكة وزن حسب طبقا مواصفات كتالوج موديل نوع ماركة جديدة مستعمل تصنيع صنع').split(/\s+/).filter(Boolean));
+/* context words: they describe the plant or the medium, not the item, so they can only support a match */
+const SUGWEAK=new Set('boiler boilers steam steel iron metal metals aluminium aluminum water oil air gas power energy cement paper mining marine sugar food textile industrial mechanical electrical electronic pneumatic'.split(' '));
 function sugToks(s){return (String(s||'').toLowerCase().match(/[a-z0-9\u0600-\u06ff][a-z0-9\u0600-\u06ff\-\/\.]{1,}/g)||[]).filter(t=>!/^\d+$/.test(t)||t.length>=3)}
-function sugSets(r){const codes=new Set(),words=new Set();const add=s=>{sugToks(s).forEach(t=>{if(/\d/.test(t)&&t.length>=3)codes.add(t.replace(/[.\-\/]+$/,''));else if(t.length>=4&&!SUGSTOP.has(t))words.add(t)})};(r.items||[]).forEach(it=>{add(it.desc);add(it.unit)});add(r.subject);return {codes,words}}
-function sugScore(txt,C,W){let sc=0;const hit=[];sugToks(txt).forEach(t=>{if(/\d/.test(t)&&t.length>=3){const c=t.replace(/[.\-\/]+$/,'');if(C.has(c)){sc+=5;if(hit.length<4)hit.push(c)}}else if(t.length>=4&&W.has(t)){sc+=1;if(hit.length<4)hit.push(t)}});return {sc,hit}}
+function sugSets(r){const codes=new Set(),words=new Set(),weak=new Set();const add=s=>{sugToks(s).forEach(t=>{
+ if(/\d/.test(t)&&t.length>=3){codes.add(t.replace(/[.\-\/]+$/,''));return}
+ if(t.length<4||SUGSTOP.has(t))return;
+ if(SUGWEAK.has(t))weak.add(t);else words.add(t)})};
+ (r.items||[]).forEach(it=>{add(it.desc);add(it.unit)});add(String(r.subject||'').split(String(r.no||'\u0001')).join(' '));return {codes,words,weak}}
+/* sc: model/part code 6, item word 2, context word 1. ok: needs an item term (or two context words). */
+function sugScore(txt,C,W,K){let sc=0;const hit=[],soft=[];
+ sugToks(txt).forEach(t=>{if(/\d/.test(t)&&t.length>=3){const c=t.replace(/[.\-\/]+$/,'');if(C.has(c)){sc+=6;if(hit.length<4&&!hit.includes(c))hit.push(c)}}
+  else if(t.length>=4){if(W.has(t)){sc+=2;if(hit.length<4&&!hit.includes(t))hit.push(t)}else if(K.has(t)){sc+=1;if(soft.length<3&&!soft.includes(t))soft.push(t)}}});
+ return {sc,hit,soft,ok:sc>=2&&(hit.length>0||soft.length>=2)}}
 const SUGMAIL=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e||'').trim());
 const SUGBAD=st=>/bounce|invalid|undeliver|unsub|opt.?out|blocked|blacklist|spam|فشل|ممنوع|لا ترسل/i.test(String(st||''));
 let SUGC={key:null,data:null},SUGSF={tried:false,rows:0};
@@ -1604,29 +1631,29 @@ function sugKey(r){return r.id+'|'+(r.items||[]).map(i=>i.desc+':'+i.qty).join('
 supRows=function(){try{const w=document.querySelector('#sfhost iframe').contentWindow;if(!w)return[];if(Array.isArray(w.R))return w.R;try{const r=w.eval('R');return Array.isArray(r)?r:[]}catch(e2){return[]}}catch(e){return[]}}
 function supKeyOf(n){return String(n||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,'')}
 function sugCompute(r){
- const {codes,words}=sugSets(r);const seen={};const g={prev:[],prevOther:[],local:[],db:[]};
+ const {codes,words,weak}=sugSets(r);const seen={};const g={prev:[],prevOther:[],local:[],db:[]};
  // past quote history
  const hist={}; // nameKey -> {name,email,country,sc,hits,inqs:Set}
  (S.rfqs||[]).forEach(rf=>{(rf.quotes||[]).forEach(q=>{if(!q.supplier)return;const k=supKeyOf(q.supplier);const h=hist[k]=hist[k]||{name:q.supplier,email:'',country:q.country||'',sc:0,hits:[],inqs:new Set()};
   if(!h.email&&q.email&&SUGMAIL(q.email))h.email=q.email.trim();if(!h.country&&q.country)h.country=q.country;
   const sp=(S.sups||[]).find(x=>supKeyOf(x.name)===k);if(!h.email&&sp&&SUGMAIL(sp.email))h.email=sp.email.trim();
   if(rf.id===r.id)return;let txt=(rf.subject||'')+' ';(rf.items||[]).forEach(it=>{if(q.p&&q.p[it.id])txt+=it.desc+' '+(q.p[it.id].offered||'')+' '});
-  const {sc,hit}=sugScore(txt,codes,words);if(sc>0){h.sc+=sc;h.inqs.add(rf.no||'بدون رقم');hit.forEach(x=>{if(h.hits.length<4&&!h.hits.includes(x))h.hits.push(x)})}})});
+  const {sc,hit,soft}=sugScore(txt,codes,words,weak);if(sc>=2&&(hit.length||soft.length>=2)){h.sc+=sc;h.inqs.add(rf.no||'بدون رقم');hit.concat(soft).forEach(x=>{if(h.hits.length<4&&!h.hits.includes(x))h.hits.push(x)})}})});
  Object.keys(hist).forEach(k=>{const h=hist[k];if(!h.email||seen[h.email.toLowerCase()])return;
-  const row={email:h.email,name:h.name,country:h.country,sc:h.sc,why:h.sc>0?('سعّر في '+[...h.inqs].slice(0,2).join('، ')+(h.hits.length?' - مطابق: '+h.hits.join(', '):'')):'مورد سابق من العروض'};
-  seen[h.email.toLowerCase()]=1;(h.sc>0?g.prev:g.prevOther).push(row)});
+  const row={email:h.email,name:h.name,country:h.country,sc:h.sc,why:h.sc>=2&&(h.hits.length)?('سعّر في '+[...h.inqs].slice(0,2).join('، ')+(h.hits.length?' - مطابق البند: '+h.hits.join(', '):'')):'مورد سابق من العروض'};
+  seen[h.email.toLowerCase()]=1;(h.sc>=2&&h.hits.length?g.prev:g.prevOther).push(row)});
  g.prev.sort((a,b)=>b.sc-a.sc);g.prevOther.sort((a,b)=>a.name.localeCompare(b.name));
  // local suppliers
  (S.lsup||[]).forEach(s=>{const e=String(s.email||'').trim();if(!SUGMAIL(e)||seen[e.toLowerCase()])return;
-  const {sc,hit}=sugScore((s.name||'')+' '+(s.cat||'')+' '+(s.notes||'')+' '+(s.city||''),codes,words);if(sc<=0)return;
-  seen[e.toLowerCase()]=1;g.local.push({email:e,name:s.name||e,country:s.city||'',sc,why:'محلي'+(s.cat?' ('+s.cat+')':'')+(hit.length?' - مطابق: '+hit.join(', '):'')})});
+  const {sc,hit,soft}=sugScore((s.name||'')+' '+(s.cat||'')+' '+(s.notes||'')+' '+(s.city||''),codes,words,weak);if(!(sc>=2&&(hit.length||soft.length>=2)))return;
+  seen[e.toLowerCase()]=1;g.local.push({email:e,name:s.name||e,country:s.city||'',sc,why:'محلي'+(s.cat?' ('+s.cat+')':'')+' - مطابق البند: '+hit.concat(soft).join(', ')})});
  g.local.sort((a,b)=>b.sc-a.sc);
  // big supplier DB (iframe)
  let rows=[];try{rows=supRows()||[]}catch(e){rows=[]}
  SUGSF.rows=rows.length;
  if(rows.length){const cand=[];rows.forEach(w=>{const e=String(w.email||'').trim();if(!SUGMAIL(e)||seen[e.toLowerCase()]||SUGBAD(w.status))return;
-   const {sc,hit}=sugScore((w.brand||'')+' '+(w.product||'')+' '+(w.type||'')+' '+(w.company||''),codes,words);if(sc<=0)return;
-   cand.push({email:e,name:w.company||w.brand||e,country:w.country||'',sc,why:'من القاعدة'+(w.brand?' ('+w.brand+')':'')+(hit.length?' - مطابق: '+hit.join(', '):'')})});
+   const {sc,hit,soft}=sugScore((w.brand||'')+' '+(w.product||'')+' '+(w.type||'')+' '+(w.company||''),codes,words,weak);if(!(sc>=2&&(hit.length||soft.length>=2)))return;
+   cand.push({email:e,name:w.company||w.brand||e,country:w.country||'',sc,why:'من القاعدة'+(w.brand?' ('+w.brand+')':'')+' - مطابق البند: '+hit.concat(soft).join(', ')})});
   cand.sort((a,b)=>b.sc-a.sc);cand.forEach(x=>{if(!seen[x.email.toLowerCase()]){seen[x.email.toLowerCase()]=1;g.db.push(x)}})}
  // manual additions
  (r.sugExtra||[]).forEach(x=>{const e=String(x.email||'').trim();if(SUGMAIL(e)&&!seen[e.toLowerCase()]){seen[e.toLowerCase()]=1;g.prev.unshift({email:e,name:x.note||'إضافة يدوية',country:'',sc:999,why:'أضفته بنفسك'})}});
@@ -1652,13 +1679,17 @@ function sugGroupHtml(r,gid,title,rows,open){if(!rows.length)return '';const m=s
  if(rows.length>15)body=`<div style="max-height:320px;overflow:auto">${body}</div>`;
  const inner=`<div class="row" style="margin:6px 0 2px"><b>${title} (${rows.length})</b><button class="b s o" onclick="sugGroupG('${gid}',true)">تحديد الكل</button><button class="b s o" onclick="sugGroupG('${gid}',false)">إلغاء</button></div>${body}`;
  return open?`<div style="margin-top:8px">${inner}</div>`:`<details style="margin-top:8px"><summary>${title} (${rows.length})</summary>${inner}</details>`}
+function sugTermsLine(r){const {codes,words,weak}=sugSets(r);const t=[...words].slice(0,8).concat([...codes].slice(0,6));const k=[...weak].slice(0,4);
+ if(!t.length&&!k.length)return '<p class="muted" style="color:#c98">وصف البند مفيهوش كلمة تخص القطعة نفسها (نوع/موديل/رقم قطعة) - ضيفهم عشان الاقتراحات تشتغل.</p>';
+ return '<p class="muted">بيطابق على كلمات البند: <b dir="ltr">'+esc(t.join(', '))+'</b>'+(k.length?' <span style="opacity:.75">(+ كلمات سياق: '+esc(k.join(', '))+')</span>':'')+'</p>'}
 function sugCard(){const r=R();if(!r)return '';if(!(r.items||[]).length&&! (r.sugExtra||[]).length)return '';
  sugMountSF();
  const g=sugGet(r);const n=sugSelected(r).length;
  const sfNote=SUGSF.rows? '': '<p class="muted">بيتم تجهيز اقتراحات قاعدة الموردين الكبيرة في الخلفية... لو مظهرتش، افتح تبويب "قاعدة الموردين" مرة وارجع.</p>';
  return `<div class="card"><h2>إيميلات مقترحة للإرسال (BCC)</h2>
-<p class="muted">اقتراحات تلقائية من 3 مصادر: الموردين اللي بعتوا عروض قبل كده (مع مطابقة بنود الطلب الحالي ببنود عروضهم القديمة)، الموردين المحليين، وقاعدة الإيميلات الكبيرة. المطابقة بالكلمات والأكواد فقط: راجع قبل الإرسال. البرنامج مش بيبعت أي إيميل بنفسه، بس بيجهزلك القايمة.</p>
+<p class="muted">اقتراحات تلقائية من 3 مصادر: الموردين اللي بعتوا عروض قبل كده (مع مطابقة بنود الطلب الحالي ببنود عروضهم القديمة)، الموردين المحليين، وقاعدة الإيميلات الكبيرة. المطابقة بكلمات البند نفسه والأكواد بس: الكلمات العامة (manufacturer / plant / mill / شركة / توريد ...) مابتتحسبش خالص، ولازم المورد يطابق كلمة تخص البند. راجع قبل الإرسال. البرنامج مش بيبعت أي إيميل بنفسه، بس بيجهزلك القايمة.</p>
 ${sfNote}
+${sugTermsLine(r)}
 <div class="row" style="align-items:center;gap:10px"><span>المحدد: <b id="sugcnt">${n}</b></span><button class="b g" onclick="sugCopy()">نسخ المحدد (للصق في BCC)</button><button class="b o" onclick="sugCopyLines()">نسخ كل إيميل في سطر (للشيت)</button><button class="b o" onclick="sugSent()">اتبعت للمحددين</button><button class="b s o" onclick="sugClear()">إلغاء كل التحديد</button></div>
 <div class="row" style="margin-top:4px"><label style="width:280px">إضافة إيميل يدوي<input id="sugman" dir="ltr" placeholder="name@company.com" onkeydown="if(event.key==='Enter'){event.preventDefault();sugAddMan()}"></label><button class="b s" onclick="sugAddMan()">إضافة وتحديد</button><button class="b o" onclick="sugWebSearch()">🔎 بحث أونلاين عن موردين جدد</button></div>
 ${typeof sugWebHtml==='function'?sugWebHtml(r):''}
