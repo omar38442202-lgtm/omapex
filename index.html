@@ -1174,7 +1174,7 @@ async function actRun(mi,ai){const m=CH[mi];const x=m.acts[ai];if(x.done)return;
 function actSkip(mi,ai){CH[mi].acts[ai].done='skip';save();chatRender()}
 function actsHtml(m,i){if(!m.acts||!m.acts.length)return '';return `<div class="acts">${m.acts.map((x,j)=>{const p=actPlan(x.a);return `<div class="act ${x.done===true?'done':x.done==='skip'?'skip':''}"><div>${p.err?'⚠ '+esc(p.err):esc(p.text)}</div>${x.done===true?'<span class="muted">✓ اتنفذ</span>':x.done==='skip'?'<span class="muted">اتجاهل</span>':p.err?'':`<div><button class="b s g" onclick="actRun(${i},${j})">تنفيذ</button> <button class="b s o" onclick="actSkip(${i},${j})">تجاهل</button></div>`}</div>`}).join('')}</div>`}
 chatHtml=function(){return CH.map((m,i)=>`<div class="cm ${m.role}">${esc(m.text).replace(/\n/g,'<br>')}${m.via?`<div class="muted" style="margin-top:4px;font-size:11px">${esc(m.via)}</div>`:''}${actsHtml(m,i)}${m.role==='assistant'&&m.text!=='...'?`<div><button class="b s o" style="margin-top:4px" onclick="navigator.clipboard&&navigator.clipboard.writeText(CH[${i}].text)">نسخ</button></div>`:''}</div>`).join('')};
-const ACT_DOC='\n\nACTIONS: you may propose changes inside the program, but ONLY from this fixed list, and ONLY when the user explicitly asks for that change. Never run anything yourself: the user presses a button per action. Put them at the END of your reply as a fenced block ```actions [ {"type":...,"args":{...}} ] ``` (valid JSON) and describe them briefly in text. Types: set_fx{currency,rate: base-currency per 1 unit}; set_rfq_field{field: no|client|clientShort|date|subject|deadline|sentCount|status,value}; set_company{company: platform|nile}; set_item_field{item_no,field: no|desc|qty|unit,value}; add_item{desc,qty,unit}; set_quote_field{supplier,field: supplier|country|currency|incoterm|lead|validity|payment|notes|contact|email|phone|website,value}; set_quote_price{supplier,item_no,unit}; set_compliance{supplier,item_no,value: ok|part|no|""} (technical compliance is the engineer\'s decision: propose it only if he states the decision); set_term{key,value}; set_financial{supplier,margin,currency}; open_tab{tab: dash|rfq|quotes|cmp|tech|fin|auth|lists|tpl|sf|set}; switch_rfq{inquiry_no}; issue_offer{kind: tech|fin,format: docx|pdf}. There is NO action to delete anything, send emails, change users/passwords/API keys, or touch authorization letters / ID data: if asked, say it must be done by hand. Use exact supplier names and item numbers from the data. Do not invent values.';
+const ACT_DOC='\n\nACTIONS: you may propose changes inside the program, but ONLY from this fixed list, and ONLY when the user explicitly asks for that change. Never run anything yourself: the user presses a button per action. Put them at the END of your reply as a fenced block ```actions [ {"type":...,"args":{...}} ] ``` (valid JSON) and describe them briefly in text. Types: set_fx{currency,rate: base-currency per 1 unit}; set_rfq_field{field: no|client|clientShort|date|subject|deadline|sentCount|status,value}; set_company{company: معرّف شركة من شركات العرض المسجلة (myCos)}; set_item_field{item_no,field: no|desc|qty|unit,value}; add_item{desc,qty,unit}; set_quote_field{supplier,field: supplier|country|currency|incoterm|lead|validity|payment|notes|contact|email|phone|website,value}; set_quote_price{supplier,item_no,unit}; set_compliance{supplier,item_no,value: ok|part|no|""} (technical compliance is the engineer\'s decision: propose it only if he states the decision); set_term{key,value}; set_financial{supplier,margin,currency}; open_tab{tab: dash|rfq|quotes|cmp|tech|fin|auth|lists|tpl|sf|set}; switch_rfq{inquiry_no}; issue_offer{kind: tech|fin,format: docx|pdf}. There is NO action to delete anything, send emails, change users/passwords/API keys, or touch authorization letters / ID data: if asked, say it must be done by hand. Use exact supplier names and item numbers from the data. Do not invent values.';
 chatSend=async function(txt){chatSync();const inp=document.getElementById('chati');const text=(txt||inp.value).trim();if(!text&&!CHIMG.length)return;if(!llKeys().length){CH.push({role:'assistant',text:'لازم تحط مفتاح API الأول من الإعدادات > الذكاء الاصطناعي.'});chatRender();return}
  const um={role:'user',text:text||'(صورة)'};Object.defineProperty(um,'images',{value:CHIMG,enumerable:false,writable:true});CHIMG=[];inp.value='';document.getElementById('chatimgs').textContent='';CH.push(um);const c=curChat();if(c.title==='محادثة جديدة'&&text)c.title=text.slice(0,40);c.ts=Date.now();chatRender();
  const ph={role:'assistant',text:'...'};CH.push(ph);chatRender();
@@ -1555,7 +1555,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611281742';
+const BUILD_ID='202611291316';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -1658,7 +1658,8 @@ function sugCard(){const r=R();if(!r)return '';if(!(r.items||[]).length&&! (r.su
 <p class="muted">اقتراحات تلقائية من 3 مصادر: الموردين اللي بعتوا عروض قبل كده (مع مطابقة بنود الطلب الحالي ببنود عروضهم القديمة)، الموردين المحليين، وقاعدة الإيميلات الكبيرة. المطابقة بالكلمات والأكواد فقط: راجع قبل الإرسال. البرنامج مش بيبعت أي إيميل بنفسه، بس بيجهزلك القايمة.</p>
 ${sfNote}
 <div class="row" style="align-items:center;gap:10px"><span>المحدد: <b id="sugcnt">${n}</b></span><button class="b g" onclick="sugCopy()">نسخ المحدد (للصق في BCC)</button><button class="b o" onclick="sugCopyLines()">نسخ كل إيميل في سطر (للشيت)</button><button class="b o" onclick="sugSent()">اتبعت للمحددين</button><button class="b s o" onclick="sugClear()">إلغاء كل التحديد</button></div>
-<div class="row" style="margin-top:4px"><label style="width:280px">إضافة إيميل يدوي<input id="sugman" dir="ltr" placeholder="name@company.com" onkeydown="if(event.key==='Enter'){event.preventDefault();sugAddMan()}"></label><button class="b s" onclick="sugAddMan()">إضافة وتحديد</button></div>
+<div class="row" style="margin-top:4px"><label style="width:280px">إضافة إيميل يدوي<input id="sugman" dir="ltr" placeholder="name@company.com" onkeydown="if(event.key==='Enter'){event.preventDefault();sugAddMan()}"></label><button class="b s" onclick="sugAddMan()">إضافة وتحديد</button><button class="b o" onclick="sugWebSearch()">🔎 بحث أونلاين عن موردين جدد</button></div>
+${typeof sugWebHtml==='function'?sugWebHtml(r):''}
 ${sugGroupHtml(r,'prev','موردين سابقين مطابقين لبنود الطلب',g.prev,true)||''}
 ${sugGroupHtml(r,'local','موردين محليين مطابقين',g.local,true)||''}
 ${sugGroupHtml(r,'db','من قاعدة الموردين الكبيرة (كل المطابق)',g.db,false)||''}
@@ -2396,7 +2397,7 @@ function custApply(base){const g=custGroups().find(g=>g.base===base);if(!g)retur
  (S.customers||[]).forEach(c=>{if(custBaseKey(c.name)===base){c.aliases=[...new Set([...(c.aliases||[]),...vars.filter(v=>v!==can)])];c.name=can}});
  save();render();toast('\u0627\u062a\u0648\u062d\u0651\u062f \u0627\u0644\u0627\u0633\u0645 \u0641\u064a '+n+' \u0637\u0644\u0628');setTimeout(()=>toast(''),1800)}
 function custUnmerge(base){S.custNoMerge=[...new Set([...(S.custNoMerge||[]),base])];delete (S.custAlias||{})[base];save();render()}
-const COCOL={platform:'#1f4e79',nile:'#2e7d32',titan:'#e07b00'};
+const COCOL={}; /* ألوان الشركات بتتولّد هاش من الـid - مفيش أسماء في الكود */
 function coColor(pid){if(COCOL[pid])return COCOL[pid];let h=0;for(const c of pid)h=(h*31+c.charCodeAt(0))%360;return 'hsl('+h+',45%,32%)'}
 function coChip(pid){const p=(typeof PDEF!=='undefined')&&PDEF[pid];if(!p)return '';return '<span class="cochip" style="background:'+coColor(pid)+'" title="العرض بيصدر باسم '+esc(p.fields&&p.fields.nameEn||p.label)+'">'+esc(p.label)+'</span>'}
 /* customers card */
@@ -2505,7 +2506,7 @@ const _tRfqY=tRfq;tRfq=function(){let h=_tRfqY();
  h=h.replace(/(<textarea oninput="R\(\)\.items\[(\d+)\]\.desc=this\.value;save\(\)">[^<]*<\/textarea><\/td>)/g,(m,g1,idx)=>g1+'<td style="width:150px"><input dir="ltr" placeholder="EN name / aliases" value="'+esc((R().items[+idx]||{}).en||'')+'" oninput="R().items['+idx+'].en=this.value;save()" title="اسم أو كلمات إنجليزية للبند - بتساعد مطابقة عروض الموردين الإنجليزية"></td>');
  return h}
 /* ---- my companies (which entity the offer came through) ---- */
-function myCos(){S.myCos=S.myCos||[];if(typeof PDEF!=='undefined'){Object.keys(PDEF).forEach(pid=>{if(!S.myCos.find(c=>c.id===pid))S.myCos.push({id:pid,name:PDEF[pid].label||pid,country:(pid==='platform'||pid==='nile')?'Egypt':'',color:coColor(pid)})})}return S.myCos}
+function myCos(){S.myCos=S.myCos||[];if(typeof PDEF!=='undefined'){Object.keys(PDEF).forEach(pid=>{if(!S.myCos.find(c=>c.id===pid))S.myCos.push({id:pid,name:PDEF[pid].label||pid,country:(PDEF[pid].fields&&PDEF[pid].fields.country)||'',color:coColor(pid)})})}return S.myCos}
 function myCo(id){return myCos().find(c=>c.id===id)}
 function viaDefault(r){const cs=myCos();if(!cs.length)return '';if(r&&r.company&&myCo(r.company))return r.company;return cs[0].id}
 function viaChip(q){const c=q&&q.via&&myCo(q.via);if(!c)return '';return '<span class="cochip" style="background:'+esc(c.color||'#555')+'" title="العرض وصل عن طريق '+esc(c.name)+'">'+esc(c.name)+(c.country?' ('+esc(c.country)+')':'')+'</span>'}
@@ -2525,7 +2526,12 @@ function unrevLine(s){const L='\\u0621-\\u064A\\u0640\\u0671-\\u06D3\\uFB50-\\uF
 const ARNOISE=/^(\u0627\u0644\u0633\u0627\u0639\u0629|\u062a\u0627\u0631\u064a\u062e|\u0635\u0641\u062d\u0629|\u0627\u0644\u0635\u0641\u062d\u0629|\u0631\u0642\u0645)\s|\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}\s*$|^\s*\d{1,2}:\d{2}(\s*[\u0635\u0645])?\s*$|\u0627\u0644\u0635\u0641\u062d\u0629\s*\d+\s*\/\s*\d+|^\s*\d+\s*\/\s*\d+\s*$/;
 function fixArText(t){t=String(t||'').normalize('NFKC');if(!arReversed(t))return t;
  return t.split(/\r?\n/).map(unrevLine).map(s=>s.replace(/\s{2,}/g,' ')).filter(l=>{const s=l.trim();if(!s)return false;if(s.length<40&&ARNOISE.test(s))return false;return true}).join('\n')}
-const _prtX=parseRfqText;parseRfqText=function(text){return _prtX(fixArText(text))};
+const _prtX=parseRfqText;parseRfqText=function(text){const t2=fixArText(text);const r=_prtX(t2);
+ if(r.items&&r.items.length){
+  r.items=r.items.filter(it=>!BOILER_RE.test(String(it.desc||'')+' '+(it.qty||'')));
+  const dirty=r.items.some(it=>String(it.desc||'').split(/\n/).some(l=>BOILER_RE.test(l)));
+  if(dirty&&typeof parseText==='function'){const tp=parseText(t2);if(tp.length)r.items=tp}}
+ return r};
 /* ---- items review before saving ---- */
 let REVI=null;
 function reviCard(){const its=REVI.items;
@@ -2541,12 +2547,12 @@ function reviOk(){const r=R();const its=REVI.items.map((it,i)=>{const g=id=>{con
  alert('اتحفظ '+n+' بند'+(ch.length?' وملا: '+ch.join('، '):'')+'. راجعهم في جدول البنود.')}
 const _tRfqZ=tRfq;tRfq=function(){return (REVI?reviCard():'')+_tRfqZ()};
 /* stage items into review instead of direct save */
-pasteParse=function(){const t=document.getElementById('rfqtxt').value;R().ocr=t;const r=parseRfqText(t);const its=r.items&&r.items.length?r.items:parseText(t);REVI={items:its,meta:r.meta,how:'OCR',note:arReversed(t)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':''};save();render()};
+pasteParse=function(){const t=document.getElementById('rfqtxt').value;R().ocr=t;const r=parseRfqText(t);const its=r.items&&r.items.length?r.items:parseText(t);REVI={items:its,meta:r.meta,how:'OCR',note:arReversed(t)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':'',terms:LASTTERMS||'',rawLines:t.split(/\r?\n/).map(l=>l.trim()).filter(Boolean)};save();render()};
 async function upRfq(inp){const fs=[...inp.files];inp.value='';if(!fs.length)return;for(const f of fs){try{
  if(isImgPdf(f)){const r=await readRfqFile(f);toast('');
   if(!r.items.length){await attach(R(),f);save();render();alert('ما لقتش بنود في '+f.name+'. الملف اتحفظ كمرفق، تقدر تكتب البنود يدوي أو تجرب صورة أوضح.');continue}
   await attach(R(),f);if(r.text)R().ocr=(R().ocr?R().ocr+'\n':'')+r.text;
-  REVI={items:r.items,meta:r.meta,how:r.how,note:[r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':'',r.how==='AI'&&AIPAGES&&AIPAGES.total>AIPAGES.sent?('اتقريت أول '+AIPAGES.sent+' صفحة بس من '+AIPAGES.total+' - البنود اللي بعد كده ضيفها يدوي أو قسّم الملف.'):''].filter(Boolean).join(' ')};save();render()}
+  REVI={items:r.items,meta:r.meta,how:r.how,note:[r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':'',r.how==='AI'&&AIPAGES&&AIPAGES.total>AIPAGES.sent?('اتقريت أول '+AIPAGES.sent+' صفحة بس من '+AIPAGES.total+' - البنود اللي بعد كده ضيفها يدوي أو قسّم الملف.'):'',r.warn||''].filter(Boolean).join(' '),terms:LASTTERMS||'',rawLines:r.text?r.text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean):[]};save();render()}
  else{await upRfqDoc({files:[f]});await attach(R(),f);save();render()}
  }catch(e){toast('');showErr(e)}}toast('');save();render()}
 async function upRfqAI(inp){const fs=[...inp.files];inp.value='';if(!fs.length)return;
@@ -2559,7 +2565,7 @@ async function upRfqAI(inp){const fs=[...inp.files];inp.value='';if(!fs.length)r
   if(!r){const t=await fileText(f);const p=t?parseRfqText(t):{meta:{},items:null};let its=p.items&&p.items.length?p.items:(t?parseText(t):[]);if(p.items&&p.items.length)await qtyPass(its);r={meta:p.meta,items:its,how:'OCR',text:t||''}}
   toast('');if(!r.items.length){await attach(R(),f);save();render();alert('ما لقتش بنود في '+f.name+'. الملف اتحفظ كمرفق وتقدر تكتب البنود يدوي.');continue}
   await attach(R(),f);if(r.text)R().ocr=(R().ocr?R().ocr+'\n':'')+r.text;
-  REVI={items:r.items,meta:r.meta,how:r.how,note:[r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':'',r.how==='AI'&&AIPAGES&&AIPAGES.total>AIPAGES.sent?('اتقريت أول '+AIPAGES.sent+' صفحة بس من '+AIPAGES.total+' - البنود اللي بعد كده ضيفها يدوي أو قسّم الملف.'):''].filter(Boolean).join(' ')};save();render()}
+  REVI={items:r.items,meta:r.meta,how:r.how,note:[r.text&&arReversed(r.text)?'النص العربي في الملف كان معكوسًا (ترتيب بصري من الـPDF) واتصحح آليًا - راجع الوصف بعناية.':'',r.how==='AI'&&AIPAGES&&AIPAGES.total>AIPAGES.sent?('اتقريت أول '+AIPAGES.sent+' صفحة بس من '+AIPAGES.total+' - البنود اللي بعد كده ضيفها يدوي أو قسّم الملف.'):'',r.warn||''].filter(Boolean).join(' '),terms:LASTTERMS||'',rawLines:r.text?r.text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean):[]};save();render()}
  catch(e){toast('');showErr(e)}}toast('');save();render()}
 /* ---- via-company auto-detect from offer recipient email ---- */
 function viaDetect(text){const head=String(text||'').slice(0,6000).toLowerCase();if(!head)return '';
@@ -2597,14 +2603,25 @@ fileToImages=async function(f){
   for(let n=1;n<=Math.min(doc.numPages,CAP);n++){const pg=await doc.getPage(n);const vp=pg.getViewport({scale:1.5});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;out.push(await canvasToImg(c))}
   return out}
  AIPAGES=null;const d=await decodeImg(f);if(!d.w||!d.h)throw new Error('الصورة فاضية');const c=document.createElement('canvas');c.width=d.w;c.height=d.h;c.getContext('2d').drawImage(d.src,0,0);return [await canvasToImg(c)]}
-canvasToImg=async function(c){const MAX=1600;let w=c.width,h=c.height;const k=Math.min(1,MAX/Math.max(w,h));const o=document.createElement('canvas');o.width=Math.round(w*k);o.height=Math.round(h*k);const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(c,0,0,o.width,o.height);const b=await new Promise(r=>o.toBlob(r,'image/jpeg',0.8));return {mime:'image/jpeg',b64:await b64ofBlob(b)}}
+canvasToImg=async function(c){const MAX=1400;let w=c.width,h=c.height;const k=Math.min(1,MAX/Math.max(w,h));const o=document.createElement('canvas');o.width=Math.round(w*k);o.height=Math.round(h*k);const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(c,0,0,o.width,o.height);const b=await new Promise(r=>o.toBlob(r,'image/jpeg',0.7));return {mime:'image/jpeg',b64:await b64ofBlob(b)}}
 llmReadRfq=async function(f){
  let imgs;try{imgs=await fileToImages(f)}catch(e){throw new Error('فشل تجهيز صفحات الـPDF على جهازك: '+(e&&e.message||e))}
- const prompt='This is a customer request for quotation (RFQ / inquiry). Extract JSON: {"inquiry_no":string|null,"client":string|null,"client_short":string|null,"date":string|null,"due_date":string|null,"subject":string|null,"items":[{"no":string,"description":string,"qty":number|null,"unit":string|null}]}. Rules: copy each item description exactly as written, including model numbers, serial numbers, ratings, standards and dimensions, one source line per line separated by \\n; do not translate or summarize; qty is the value in the quantity column; do not list terms and conditions, delivery, payment or signatures as items; if the table has several items return all of them.';
- let raw;try{raw=await callLLM({system:SYS_READ,turns:[{role:'user',text:prompt,images:imgs}],json:true})}catch(e){throw new Error('المزود رفض أو فشل: '+(e&&e.message||e))}
- const j=parseJ(raw);
- const items=(j.items||[]).filter(i=>i&&i.description).map((i,k)=>({id:uid(),no:String(i.no||k+1),desc:String(i.description),qty:(typeof i.qty==='number'&&i.qty>0)?i.qty:1,unit:i.unit||'',qflag:!(typeof i.qty==='number'&&i.qty>0),ai:true}));
- return {meta:{no:j.inquiry_no?(/inq/i.test(j.inquiry_no)?j.inquiry_no:'INQ '+j.inquiry_no):'',client:j.client||'',short:j.client_short||'',deadline:j.due_date||'',subject:j.subject||''},items,how:'AI'}}
+ const prompt='This is a customer request for quotation (RFQ / inquiry). Extract JSON: {"inquiry_no":string|null,"client":string|null,"client_short":string|null,"date":string|null,"due_date":string|null,"subject":string|null,"items":[{"no":string,"description":string,"qty":number|null,"unit":string|null}]}. Rules: copy each item description exactly as written, including model numbers, serial numbers, ratings, standards and dimensions, one source line per line separated by \n; do not translate or summarize; qty is the value in the quantity column; do not list terms and conditions, delivery, payment or signatures as items; if the table has several items return all of them.';
+ const B=3,batches=[];for(let x=0;x<imgs.length;x+=B)batches.push(imgs.slice(x,x+B));
+ let items=[],meta={},warns=[],lastErr=null;
+ for(let b=0;b<batches.length;b++){
+  const from=b*B+1,to=Math.min((b+1)*B,imgs.length);
+  if(batches.length>1)toast('الذكاء الاصطناعي بيقرا صفحات '+from+'-'+to+' من '+imgs.length+' ...');
+  try{const raw=await callLLM({system:SYS_READ,turns:[{role:'user',text:prompt,images:batches[b]}],json:true});
+   const j=parseJ(raw);
+   if(j.inquiry_no&&!meta.no)meta.no=/inq/i.test(j.inquiry_no)?j.inquiry_no:'INQ '+j.inquiry_no;
+   if(j.client&&!meta.client)meta.client=j.client;if(j.client_short&&!meta.short)meta.short=j.client_short;
+   if(j.due_date&&!meta.deadline)meta.deadline=j.due_date;if(j.subject&&!meta.subject)meta.subject=j.subject;
+   (j.items||[]).filter(ii=>ii&&ii.description).forEach(ii=>items.push({id:uid(),no:'',desc:String(ii.description),qty:(typeof ii.qty==='number'&&ii.qty>0)?ii.qty:1,unit:ii.unit||'',qflag:!(typeof ii.qty==='number'&&ii.qty>0),ai:true}))}
+  catch(e){lastErr=e;if(batches.length===1)throw new Error('المزود رفض أو فشل: '+(e&&e.message||e));warns.push('صفحات '+from+'-'+to+' فشلت: '+(e&&e.message||e))}}
+ if(!items.length&&lastErr)throw new Error('المزود رفض أو فشل: '+(lastErr.message||lastErr));
+ items.forEach((it,k)=>{it.no=String(k+1)});
+ return {meta:{no:meta.no||'',client:meta.client||'',short:meta.short||'',deadline:meta.deadline||'',subject:meta.subject||''},items,how:'AI',warn:warns.join(' | ')}}
 
 // ════ AI: مهلة + إعادة ب backoff + fallback موديل + تخطي مفتاح ════
 const GEMFALL2=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-2.5-flash-lite'];
@@ -2617,7 +2634,9 @@ callOne=async function(k,a){
   let lastErr=null;
   for(const m of models){
     for(let att=0;att<2;att++){
-      try{const out=await Promise.race([_callOneRaw(Object.assign({},k,{model:m}),a),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout: المزود مردش خلال 20 ثانية')),20000))]);
+      try{const mb=(a.turns||[]).reduce((n,t)=>n+(t.images||[]).reduce((q,i)=>q+(i.b64||'').length,0),0)*0.75/1048576;
+      const TMS=mb<0.5?20000:Math.min(150000,60000+Math.round(mb*20000));
+      const out=await Promise.race([_callOneRaw(Object.assign({},k,{model:m}),a),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout: المزود مردش خلال '+Math.round(TMS/1000)+' ثانية (حجم الإرسال ~'+mb.toFixed(1)+' ميجا)')),TMS))]);
         if(m!==(k.model||PMODEL[k.provider])){try{const c=LL();const kk=c.keys.find(x=>x.id===k.id);if(kk)kk.model=m;saveLL(c)}catch(_){ };toast('الموديل اتغير تلقائيًا لـ '+m)}
         return out}
       catch(e){lastErr=e;const msg=String(e&&e.message||'');
@@ -2633,6 +2652,91 @@ callLLM=async function(a){const c=LL();const ks=llKeys();if(!ks.length)throw new
  for(const k of order){try{const out=await callOne(k,a);LASTVIA={name:kname(k),model:k.model||PMODEL[k.provider],ts:Date.now()};if(errs.length)toast('اتحوّل لمفتاح تاني: '+kname(k)+' (الأول فشل)');return out}
   catch(e){errs.push(kname(k)+': '+e.message);if(/\b(429|503)\b|quota|rate|exhaust|timeout|مهلة|high demand/i.test(String(e&&e.message||'')))c.cool[k.id]=Date.now()+60000;LASTVIA=null}}
  throw new Error(errs.length>1?'كل المفاتيح فشلت:\n'+errs.join('\n'):errs[0])}
+
+// ════ أوفلاين: سطر=بند لأ - فلترة الإداري + دمج الملفوف + اختيار يدوي ════
+let LASTTERMS='',LASTRAW='';
+const BOILER_RE=/(غرام|تأخير|demurrage|penalt|شرط|شروط|أحكام|احكام|توقيع|يعتمد|توزيع|إصدار|اصدار|الصفحة|رقم المناقصة|الجلسة|جلسة|السادة|المحترمين|تحية|نرجو|برجاء|مرفق|تسليم|الدفع|بطاقة ضريبية|سجل تجاري|فاكس|تليفون|ختم|يعتبر|تلتزم|يلتزم|لن يتم|يجب|صالح|صلاحية|العنوان|مختوم|مع تحيات|تفويض|البنك|الحساب|سعر صرف|issue|distribut|signature|page no|page\b|date\b|delivery|delivar|packing|payment|price\b|bid\s*bond|delay|certificate|chamber|looking forward|named by|manager|manger|specialist|procurement|inquiry|please send|following items|total page|subject|cairo office|\btel\b|\bfax\b|\bemail\b|modification|purchasing|department|supplier|original|alexandria port|liner terms|specification)/i;
+function _looksItem(ln){const p=lineItem(ln);const words=p.desc.trim().split(/\s+/).filter(Boolean);
+ if(BOILER_RE.test(ln))return null;
+ const um=ln.match(/(\d+(?:\.\d+)?)\s*(pcs?|nos?|ea|sets?|units?|قطعة|قطع|عدد|طقم|كرتونة|علبة|لفة|عبوة|متر|كيلو|كجم|طن|لتر|رول|درام|box|kg|mtr)\s*[.,]?\s*$/i);if(um&&!p.unit)p.unit=um[2];
+ if(!p.qflag){
+   if(p.unit)return p;
+   if(/[A-Za-z]{3,}/.test(p.desc))return p;   /* كمية + نص فيه موديل/اسم لاتيني */
+   return null}
+ if(words.length>=3&&/[A-Za-z][\-\/]?\d/.test(p.desc))return p;  /* موديل واضح من غير كمية */
+ return null}
+parseText=function(t){LASTTERMS='';LASTRAW=String(t||'');
+ const lines=LASTRAW.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const merged=[];
+ for(const l of lines){
+   if(merged.length&&/^[-–•]/.test(l)){merged[merged.length-1]+='\n'+l.replace(/^[-–•]\s*/,'');continue}
+   if(merged.length&&!/\d/.test(l)&&lineItem(merged[merged.length-1]).qflag){merged[merged.length-1]+=' '+l;continue}
+   merged.push(l)}
+ const its=[],terms=[];
+ for(const l of merged){
+   if(l.indexOf('\n')>0){const head=l.split('\n')[0],rest=l.slice(head.length+1);const p=_looksItem(head);if(p){p.desc=(p.desc+'\n'+rest).trim();its.push(p);continue}}
+   const p=_looksItem(l);if(p){its.push(p)}else terms.push(l)}
+ LASTTERMS=terms.join('\n');
+ its.forEach((x,i)=>{if(!x.no)x.no=String(i+1)});
+ return its}
+function reviAddRaw(i){if(!REVI||!REVI.rawLines)return;const l=REVI.rawLines[i];if(!l)return;const p=lineItem(l);if(!p.no)p.no=String(REVI.items.length+1);REVI.items.push(p);REVI.rawLines.splice(i,1);render()}
+function reviDropBoiler(){if(!REVI)return;const n=REVI.items.length;REVI.items=REVI.items.filter(it=>!BOILER_RE.test(it.desc));render();toast('اتشال '+(n-REVI.items.length)+' سطر إداري')}
+
+// ════ reviCard: شروط مطوية + التقاط سطور يدوي + زرار الإداري ════
+reviCard=function(){const its=REVI.items;
+ const terms=REVI.terms||'';const raw=REVI.rawLines||[];
+ return `<div class="card" style="border:2px solid #e07b00"><h2>مراجعة البنود قبل الحفظ (${esc(REVI.how==='AI'?'الذكاء الاصطناعي':'قراءة أوفلاين')})</h2>
+ ${REVI.note?`<div class="note">${esc(REVI.note)}</div>`:''}
+ <div class="note">راجع كل بند: الرقم والوصف والكمية والوحدة. السطور الإدارية (شروط/غرامات/تواريخ) اتشالت لوحدها تحت. مفيش بنود بتتحفظ قبل الاعتماد.</div>
+ <div class="scroll"><table><tr><th>م</th><th>الوصف</th><th>الكمية</th><th>الوحدة</th><th>EN name / aliases</th><th></th></tr>
+ ${its.map((it,i)=>`<tr${it.qflag?' class="warn"':''}><td style="width:55px"><input id="rvi_no_${i}" value="${esc(it.no)}"></td><td><textarea id="rvi_de_${i}">${esc(it.desc)}</textarea></td><td style="width:70px"><input id="rvi_q_${i}" value="${esc(it.qty)}"></td><td style="width:70px"><input id="rvi_u_${i}" value="${esc(it.unit||'')}"></td><td style="width:130px"><input id="rvi_en_${i}" dir="ltr" value="${esc(it.en||'')}"></td><td><button class="b r s" onclick="REVI.items.splice(${i},1);render()">حذف</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش بنود متعرف عليها - التقطها من النص تحت بزرار + بند.</td></tr>'}</table></div>
+ <div class="row" style="margin-top:8px"><button class="b g" onclick="reviOk()">اعتمد وأضف ${its.length} بند</button><button class="b o" onclick="reviDropBoiler()">🧹 حذف السطور الإدارية</button><button class="b r" onclick="REVI=null;render()">إلغاء</button></div>
+ ${raw.length?`<details style="margin-top:8px"><summary>النص المقروء (${raw.length} سطر) - دوس + بند لأي سطر بند حقيقي</summary><div style="max-height:220px;overflow:auto;border:1px solid var(--bd,#d3dae3);border-radius:6px;padding:6px;margin-top:4px">${raw.map((l,i)=>`<div style="display:flex;gap:6px;align-items:center;margin:2px 0"><button class="b o s" onclick="reviAddRaw(${i})">+ بند</button><span style="flex:1">${esc(l)}</span></div>`).join('')}</div></details>`:''}
+ ${terms?`<details style="margin-top:6px"><summary class="muted">نصوص إدارية/شروط اتشالت (${terms.split('\n').length} سطر) - للمراجعة بس</summary><pre style="white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px">${esc(terms)}</pre></details>`:''}
+ </div>`}
+
+// ════ بحث أونلاين عن موردين (زرار الاقتراحات) - Gemini + بحث جوجل ════
+async function _sugGemWeb(prompt,grounded){const ks=llKeys();if(!ks.length)throw new Error('مفيش مفتاح AI شغال. حط مفتاح Gemini المجاني في الإعدادات ← الذكاء الاصطناعي.');
+ const k=ks.find(x=>x.provider==='gemini')||ks[0];
+ if(k.provider!=='gemini')throw new Error('البحث الأونلاين بيشتغل بمفتاح Google Gemini بس (المجاني من AI Studio).');
+ const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}};
+ if(grounded)body.tools=[{google_search:{}}];
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(k.model||PMODEL.gemini)+':generateContent?key='+encodeURIComponent(k.key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const txt=await r.text();let j;try{j=JSON.parse(txt)}catch(e){j={}}
+ if(!r.ok){const msg=(j.error&&(j.error.message||j.error))||txt.slice(0,150);
+  if(grounded&&/tool|ground|search|supported|Invalid/i.test(String(msg)))return _sugGemWeb(prompt,false);
+  const er=new Error('Gemini رجّع خطأ '+r.status+': '+String(msg).slice(0,160));er.status=r.status;throw er}
+ const cand=(j.candidates||[])[0]||{};const out=((cand.content||{}).parts||[]).map(x=>x.text||'').join('');
+ if(!out)throw new Error('الرد فاضي من Gemini');
+ const srcs=(((cand.groundingMetadata||{}).groundingChunks)||[]).map(c=>((c||{}).web||{}).uri).filter(Boolean);
+ return{out,grounded,srcs}}
+async function sugWebSearch(){const r=R();if(!r)return;
+ if(!llKeys().length)return alert('محتاج مفتاح Gemini المجاني الأول:\nالإعدادات ← الذكاء الاصطناعي ← "+ إضافة مفتاح".');
+ const {codes,words}=sugSets(r);
+ const terms=[...codes,...words].slice(0,8).join(', ');
+ if(!terms)return alert('ضيف بنود للطلب الأول عشان أعرف أدور على إيه.');
+ if(!confirm('🔎 البحث الأونلاين هيبعت كلمات البنود بس (نص، مش الملف ولا بيانات العميل) لجوجل عشان يلاقي موردين بيعملوا في: '+terms+'\n\nموافق؟'))return;
+ toast('بدوّر على موردين أونلاين ... استنى');
+ const prompt='You are helping an industrial spare-parts buyer in Egypt find NEW suppliers for these items: '+terms+'.\nFind up to 8 real manufacturers or authorized distributors that sell these products (any country, prefer ones that export to Egypt). Reply with ONLY valid JSON array, each element: {"company":string,"country":string,"website":string (official site URL),"email":string or null (ONLY an email actually published on their site, else null),"why":string (max 12 words: what they sell matching the items)}. Never invent emails or websites. If unsure about an email, use null.';
+ try{const {out,grounded,srcs}=await _sugGemWeb(prompt,true);
+  let arr=[];try{arr=JSON.parse(out.replace(/```json|```/g,'').trim())}catch(e){const m=out.match(/\[[\s\S]*\]/);if(m)try{arr=JSON.parse(m[0])}catch(e2){}}
+  if(!Array.isArray(arr)||!arr.length){toast('');return alert('البحث ما رجّعش نتايج مفيدة. جرب تاني أو وسّع وصف البنود.')}
+  r.sugWeb=arr.slice(0,8).map(x=>({name:String(x.company||'').slice(0,80),country:String(x.country||''),website:String(x.website||''),email:SUGMAIL(x.email)?String(x.email).trim():'',why:String(x.why||''),grounded}));
+  r.sugWebNote=grounded?('نتايج مدعومة ببحث جوجل'+(srcs.length?' ('+srcs.length+' مصدر)':'')+' - راجع الموقع بنفسك قبل الإرسال.'):'المفتاح المجاني مش مفعّل عليه بحث جوجل المباشر، فالنتايج دي من معرفة الموديل بس: غير مؤكدة ومحتاجة تحقق يدوي قبل أي تواصل.';
+  save();render();toast('')}
+ catch(e){toast('');alert('البحث فشل: '+e.message)}}
+function sugWebHtml(r){const w=r.sugWeb||[];if(!w.length)return '';
+ return `<div style="margin-top:10px;border-top:1px solid var(--bd,#d3dae3);padding-top:6px"><b>🔎 نتايج البحث الأونلاين (${w.length})</b>
+ <p class="muted" style="margin:2px 0">${esc(r.sugWebNote||'غير مؤكدة - راجع بنفسك.')}</p>
+ <table><tr><th>الشركة</th><th>الدولة</th><th>الموقع</th><th>إيميل (من موقعهم)</th><th>ليه مناسب</th><th></th></tr>
+ ${w.map((x,i)=>`<tr><td><b>${esc(x.name)}</b> <span class="muted" style="font-size:11px">[غير مؤكد]</span></td><td>${esc(x.country)}</td><td>${x.website?`<a href="${esc(x.website)}" target="_blank" rel="noopener" dir="ltr">${esc(x.website.replace(/^https?:\/\//,'').slice(0,35))}</a>`:'—'}</td><td dir="ltr">${esc(x.email)||'—'}</td><td style="font-size:12px">${esc(x.why)}</td><td><button class="b s g" onclick="sugWebAdd(${i})">＋ أضف</button></td></tr>`).join('')}</table></div>`}
+function sugWebAdd(i){const r=R();if(!r||!r.sugWeb||!r.sugWeb[i])return;const x=r.sugWeb[i];
+ S.lsup=S.lsup||[];const exists=S.lsup.some(s=>supKeyOf(s.name)===supKeyOf(x.name));
+ if(!exists)S.lsup.unshift({id:uid(),name:x.name,contact:'',mobile:'',mobile2:'',email:x.email||'',city:x.country||'',cat:'بحث ويب (غير مؤكد)',notes:(x.website?x.website+' · ':'')+x.why});
+ if(x.email){r.sugExtra=r.sugExtra||[];if(!r.sugExtra.some(e=>e.email.toLowerCase()===x.email.toLowerCase()))r.sugExtra.push({email:x.email,note:x.name+' (بحث ويب)'});sugSelMap(r)[x.email.toLowerCase()]=1}
+ r.sugWeb.splice(i,1);save();render();
+ toast(exists?(x.email?'الإيميل اتضاف للمحددين (الشركة موجودة في قاعدتك)':'الشركة موجودة في قاعدتك أصلاً'):'اتضافت "'+x.name+' لقاعدة موردينك المحلية'+(x.email?' واتحدد إيميلها':' - مفيش إيميل متأكد منه'));
+ setTimeout(()=>toast(''),3000)}
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
