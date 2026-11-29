@@ -1557,7 +1557,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291450';
+const BUILD_ID='202611291452';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2911,7 +2911,7 @@ const LKT={
  recNewT:['كود الاسترجاع الجديد','New recovery code'],
  recNewD:['احفظه دلوقتي: مش هيظهر تاني.','Save it now: it will not be shown again.'],
  recSaved:['حفظته','Saved'],
- tag:['نظام متكامل لإدارة الاستفسارات والتسعير والعروض','An integrated system for RFQs, pricing and quotations'],
+ tag:['إدارة العمليات','Operations Management'],
  enc:['تخزين مشفّر','Encrypted storage'],
  honest:['<b>ملحوظة صريحة:</b> القفل ده بيحمي البيانات والمفاتيح المتخزنة على الجهاز دي بتشفير (AES-256) بمفتاح مشتق من كلمة السر، وده كفاية ضد حد بيفتح الجهاز أو المتصفح بالصدفة. لكن البرنامج ملف واحد من غير سيرفر، فمش بديل لأمان سيرفر حقيقي: حد عنده الملف ومهارة تقنية يقدر يعدّل الملف نفسه. <b>لو نسيت كلمة السر وكود الاسترجاع، بيانات المتصفح بتضيع</b> (النسخة الاحتياطية JSON هي الحل).','<b>An honest note:</b> this lock protects the data and keys stored on this device with AES-256 encryption, using a key derived from your password - enough against someone casually opening the device or browser. But the program is a single file with no server, so it is no substitute for real server security: anyone with the file and technical skill could modify the file itself. <b>If you forget both your password and recovery code, the browser data is lost</b> (your JSON backup is the answer).']};
 const t=k=>LKT[k][lkLang()==='en'?1:0];
