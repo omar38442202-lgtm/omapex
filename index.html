@@ -1557,7 +1557,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291641';
+const BUILD_ID='202611291645';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2394,11 +2394,11 @@ function tCmp(){const r=R();if(!r.items.length||!r.quotes.length)return '<div cl
  return fxBanner(r)+`<style>.cmpT td.sup{position:sticky;right:0;background:#fff;z-index:2;min-width:150px;max-width:240px;white-space:normal;box-shadow:-2px 0 3px #0001}body.dark .cmpT td.sup{background:#18202c}.cmpT td{min-width:80px}</style>
 <div class="card"><h2>الترشيح</h2>${rec}<div class="note">الترشيح آلي من أسعارك ومراجعتك الفنية: المهندس هو اللي يقرر المطابقة النهائية. الموردين اللي سعّروا بعض البنود بس مش بيدخلوا الترشيح، والأسعار المعلّمة أصفر (مشكوك فيها) مش بتحسب في الإجمالي ولا في الأرخص.</div></div>
 <div class="card"><h2>الترسية بالبند</h2>${aw}</div>
-<div class="card"><h2>مقارنة الأسعار (بعملة ${B}) — مرتبة بالتغطية ثم الإجمالي</h2><div class="scroll"><table class="cmpT"><tr><th class="sup" style="position:sticky;right:0;z-index:3">المورد</th><th>التواصل</th><th>الدولة</th><th>العملة الأصلية</th><th>Incoterm</th><th>التسليم</th><th>الصلاحية</th><th>الضمان</th><th>الدفع</th>${r.items.map(it=>`<th style="min-width:110px">بند ${esc(it.no)}<br><span class="muted" style="font-weight:normal">${esc(short(it.desc))}</span><br><span class="muted">${esc(it.qty)} × سعر</span></th>`).join('')}<th>الإجمالي</th><th>البنود المسعّرة</th><th>الفني</th><th>الحالة</th><th>توضيحات مطلوبة</th></tr>
-${rows.map(x=>{const cl=clarList(x,r);return `<tr><td class="sup"><b>${esc(x.q.supplier)}</b><div style="margin-top:3px">${viaChip(x.q)}</div></td><td style="font-size:12px">${esc(x.q.contact||'')}${x.q.email?'<div dir="ltr">'+esc(x.q.email)+'</div>':''}${x.q.phone?'<div dir="ltr">'+esc(x.q.phone)+'</div>':''}</td><td>${esc(x.q.country)}</td><td>${esc(x.q.currency)}</td><td>${esc(x.q.incoterm)}</td><td>${esc(x.q.lead)}</td><td>${x.q.validity?esc(x.q.validity):'<span class="muted">-</span>'}</td><td>${x.q.warranty?esc(x.q.warranty):'<span class="muted">-</span>'}</td><td>${esc(x.q.payment||'')}</td>
+<div class="card"><h2>مقارنة الأسعار (بعملة ${B}) — مرتبة بالتغطية ثم الإجمالي — تاريخ الطلب <span dir="ltr">${esc(r.date||'-')}</span></h2><div class="scroll"><table class="cmpT"><tr><th class="sup" style="position:sticky;right:0;z-index:3">المورد</th><th>التواصل</th><th>الدولة</th><th>العملة الأصلية</th><th>Incoterm</th><th>التسليم</th><th>استلام العرض</th><th>الصلاحية (حتى)</th><th>الضمان</th><th>الدفع</th>${r.items.map(it=>`<th style="min-width:110px">بند ${esc(it.no)}<br><span class="muted" style="font-weight:normal">${esc(short(it.desc))}</span><br><span class="muted">${esc(it.qty)} × سعر</span></th>`).join('')}<th>الإجمالي</th><th>البنود المسعّرة</th><th>الفني</th><th>الحالة</th><th>توضيحات مطلوبة</th></tr>
+${rows.map(x=>{const cl=clarList(x,r);return `<tr><td class="sup"><b>${esc(x.q.supplier)}</b><div style="margin-top:3px">${viaChip(x.q)}</div></td><td style="font-size:12px">${esc(x.q.contact||'')}${x.q.email?'<div dir="ltr">'+esc(x.q.email)+'</div>':''}${x.q.phone?'<div dir="ltr">'+esc(x.q.phone)+'</div>':''}</td><td>${esc(x.q.country)}</td><td>${esc(x.q.currency)}</td><td>${esc(x.q.incoterm)}</td><td>${esc(x.q.lead)}</td><td dir="ltr" style="font-size:12px">${esc(valInfo(x.q).recv||'-')}</td><td>${valChip(x.q)}</td><td>${x.q.warranty?esc(x.q.warranty):'<span class="muted">-</span>'}</td><td>${esc(x.q.payment||'')}</td>
 ${r.items.map(it=>{const v=x.per[it.id];const c=(x.q.p[it.id]||{}).comp;const nofx=v!=null&&isNaN(v);const fl=x.flagged[it.id];return `<td class="${best[it.id]===x.q.id?'best':''} ${c==='no'?'bad':''} ${fl?'warn':''}" ${nofx?'style="background:#c62828;color:#fff;font-weight:bold"':''} ${fl?'title="'+esc(fl)+'"':''}>${v==null?'-':nofx?'دخّل سعر الصرف':v.toFixed(2)}${fl?' ⚠':''}${c==='ok'?' ✓':c==='no'?' ✗':''}</td>`}).join('')}
 <td><b>${x.cov?(x.miss?'<span style="color:#c62828">دخّل سعر الصرف</span>':x.tot.toFixed(2)+(x.cov<N?' <span class="muted">(جزئي)</span>':'')+(x.outl?' <span class="warn" title="'+x.outl+' سعر مشكوك فيه مش محسوب">⚠</span>':'')):'-'}</b></td><td>${x.cov}/${N}${x.cov<N&&x.cov>0?'<div class="muted" style="font-size:11px">تغطية جزئية</div>':''}</td><td>${tag(x.status)}</td><td>${stag(x.q.st||'')}</td><td style="font-size:12px;min-width:160px">${cl.length?cl.map(esc).join('<br>'):'<span class="muted">-</span>'}</td></tr>`}).join('')}
-<tr><td class="sup"><b>أرخص سعر لكل بند</b></td><td colspan="8" class="muted" style="font-size:12px">من العروض غير المرفوضة فنيًا والأسعار المقبولة</td>${r.items.map(it=>{const qid=best[it.id];if(!qid)return '<td class="muted">-</td>';const x=res.find(y=>y.q.id===qid);const v=x.per[it.id];return `<td class="best" title="${esc(x.q.supplier)}"><b>${v.toFixed(2)}</b><br><span class="muted" style="font-size:10px">${esc(short(x.q.supplier).slice(0,18))}</span></td>`}).join('')}<td><b>${an?award.toFixed(2):'-'}</b></td><td>${an}/${N}</td><td colspan="3"></td></tr></table></div>
+<tr><td class="sup"><b>أرخص سعر لكل بند</b></td><td colspan="9" class="muted" style="font-size:12px">من العروض غير المرفوضة فنيًا والأسعار المقبولة</td>${r.items.map(it=>{const qid=best[it.id];if(!qid)return '<td class="muted">-</td>';const x=res.find(y=>y.q.id===qid);const v=x.per[it.id];return `<td class="best" title="${esc(x.q.supplier)}"><b>${v.toFixed(2)}</b><br><span class="muted" style="font-size:10px">${esc(short(x.q.supplier).slice(0,18))}</span></td>`}).join('')}<td><b>${an?award.toFixed(2):'-'}</b></td><td>${an}/${N}</td><td colspan="3"></td></tr></table></div>
 <p class="muted">الأخضر = أقل سعر للبند بين العروض غير المرفوضة فنياً والأسعار المقبولة. الأصفر ⚠ = سعر مشكوك فيه (بعيد جدًا عن باقي العروض أو رقم غير منطقي) — مش محسوب في الإجمالي ولا الأرخص لحد ما تراجعه. ✓ مطابق، ✗ غير مطابق. المجاميع الجزئية مش للمقارنة المباشرة مع الشاملة.</p><button class="b" onclick="exportCmp()">تصدير المقارنة Excel</button></div>`}
 /* offers tab: add warranty + status to each quote card */
 function qCard(r,q,qi){return `<div class="card"><div class="row">${qf(qi,'supplier','المورد','200px')}${qf(qi,'country','الدولة','120px')}
@@ -2965,6 +2965,94 @@ showRecovery=function(code,first){_lkLast=()=>showRecovery(code,first);lockCard(
 <div class="row" style="margin:10px 0"><button class="b o" onclick="dl(new Blob(['OM Apex recovery code\\n${code}\\n'],{type:'text/plain'}),'recovery-code.txt')">${t('recDl')}</button><button class="b o" onclick="navigator.clipboard&&navigator.clipboard.writeText('${code}')">${t('recCp')}</button></div>
 <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="rsv" onchange="rgo.disabled=!this.checked"> ${t('recOk')}</label><button id="rgo" class="b g" style="width:100%;padding:10px;margin-top:10px" disabled onclick="enterApp()">${first?t('enter'):t('done')}</button>`)};
 showRecoveryInline=function(code){lockCard(`<h2 style="color:#c62828">${t('recNewT')}</h2><div style="font:bold 22px monospace;direction:ltr;text-align:center;background:#e8eef6;border-radius:8px;padding:14px;user-select:all">${code}</div><p>${t('recNewD')}</p><button class="b g" style="width:100%" onclick="document.getElementById('lock').remove()">${t('recSaved')}</button>`)};
+
+/* ================= v5z1: offer received date + validity (days / expiry date), expiry flags,
+   and the outgoing offer's validity defaulting to the shortest supplier validity ================= */
+const VSOON=5; /* offers expiring within this many days get the amber flag */
+function vP(s){const t=String(s||'').trim();if(!t)return null;
+ let m=t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);if(m)return {y:+m[1],m:+m[2],d:+m[3]};
+ m=t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/);if(m){let y=+m[3];if(y<100)y+=2000;if(m[2]<1||m[2]>12||m[1]<1||m[1]>31)return null;return {y,m:+m[2],d:+m[1]}};
+ return null}
+function vF(o){return o?(o.d+'-'+o.m+'-'+o.y):''}
+function vD(s){const o=vP(s);return o?new Date(o.y,o.m-1,o.d):null}
+function vAdd(s,n){const d=vD(s);if(!d||!n||isNaN(n))return '';d.setDate(d.getDate()+Math.round(n));return vF({y:d.getFullYear(),m:d.getMonth()+1,d:d.getDate()})}
+function vDiff(a,b){const A=vD(a),B=vD(b);if(!A||!B)return null;return Math.round((A-B)/86400000)}
+function valInfo(q){q=q||{};const recv=q.recv||'';let exp=q.valDate||'';
+ let days=(q.valDays!=null&&q.valDays!=='')?parseFloat(q.valDays):null;if(isNaN(days))days=null;
+ if(!exp&&recv&&days>0)exp=vAdd(recv,days);
+ if(exp&&days==null&&recv){const d=vDiff(exp,recv);if(d!=null&&d>0)days=d}
+ const left=exp?vDiff(exp,todayStr()):null;
+ let st='';if(exp)st=left<0?'expired':(left<=VSOON?'soon':'ok');
+ return {recv,days,exp,left,st}}
+function vDays(n){n=Math.abs(Math.round(n));if(n===1)return 'يوم';if(n===2)return 'يومين';if(n>=3&&n<=10)return n+' أيام';return n+' يوم'}
+function valChip(q){const v=valInfo(q);if(!v.exp)return '<span class="muted">-</span>';const raw=q&&q.validity?' title="'+esc(q.validity)+'"':'';
+ if(v.st==='expired')return '<span'+raw+' style="background:#c62828;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;white-space:nowrap">منتهي '+esc(v.exp)+'</span>';
+ const bg=v.st==='soon'?'#b26a00':'#2e7d32';
+ return '<span'+raw+' style="background:'+bg+';color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;white-space:nowrap">باقي '+vDays(v.left)+' ('+esc(v.exp)+')</span>'}
+function valSet(qi,k,v){const q=R().quotes[qi];if(!q)return;v=String(v==null?'':v).trim();
+ if(k==='recv'){q.recv=vF(vP(v))||v;if(+q.valDays>0)q.valDate=vAdd(q.recv,+q.valDays);else if(q.valDate){const d=vDiff(q.valDate,q.recv);if(d!=null&&d>0)q.valDays=d}}
+ else if(k==='days'){q.valDays=v===''?'':Math.round(parseFloat(v)||0);if(+q.valDays>0)q.valDate=vAdd(q.recv||todayStr(),+q.valDays);else q.valDate=''}
+ else if(k==='exp'){q.valDate=vF(vP(v));const d=(q.valDate&&q.recv)?vDiff(q.valDate,q.recv):null;if(d!=null&&d>0)q.valDays=d}
+ save();render()}
+function valTouch(q){if(q&&!q.recv){q.recv=todayStr();return 1}return 0}
+function valFields(qi){const q=R().quotes[qi];const v=valInfo(q);
+ return `<label style="width:135px">تاريخ استلام العرض<input dir="ltr" placeholder="${todayStr()}" value="${esc(q.recv||'')}" onchange="valSet(${qi},'recv',this.value)"></label>
+<label style="width:95px">الصلاحية (أيام)<input type="number" min="0" step="1" value="${v.days!=null?v.days:''}" onchange="valSet(${qi},'days',this.value)"></label>
+<label style="width:135px">صلاحية العرض حتى<input dir="ltr" placeholder="يوم-شهر-سنة" value="${esc(v.exp||'')}" onchange="valSet(${qi},'exp',this.value)"></label>
+<span style="align-self:center;padding-top:14px">${valChip(q)}</span>`}
+/* quote card: replace the old free-text validity box with the three linked fields */
+const _qfV=qf;
+qf=function(qi,k,label,w,type){if(k==='validity')return valFields(qi);return _qfV(qi,k,label,w,type)};
+/* read "valid for 30 days" / "validity: 15/12/2026" from the quote text into days/date */
+function valFromText(q,txt){if(!q)return q;const t=String(txt||'');
+ const dm=t.match(/(?:valid\w*|offer\s+valid\w*|صلاحية|صالح\w*)[^\n]{0,60}?(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/i)||t.match(/(?:valid\s+until|valid\s+till|expires?\s+on|ينتهي)[^\n]{0,20}?(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/i);
+ if(dm){let y=+dm[3];if(y<100)y+=2000;if(+dm[2]>=1&&+dm[2]<=12)q.valDate=vF({y,m:+dm[2],d:+dm[1]})}
+ if(!q.valDate){
+  const txt2=String(q.validity||'')||t;
+  const dd=txt2.match(/(\d{1,3})\s*(?:d\b|dni|days?|giorni|jours|tage|d[ií]as|g[üu]n|يوم|أيام|ايام)/i);
+  const mm=txt2.match(/(\d{1,2}|one|two|three|1|2|3)\s*(?:months?|شهر|شهور|أشهر)/i);
+  if(dd)q.valDays=+dd[1];
+  else if(mm){const n=({one:1,two:2,three:3})[String(mm[1]).toLowerCase()]||parseInt(mm[1]);if(n>0)q.valDays=n*30}
+ }
+ if(q.valDays>0&&!q.valDate)q.valDate=vAdd(q.recv||todayStr(),+q.valDays);
+ if(!q.recv)q.recv=todayStr();
+ return q}
+const _applyQMv=applyQM;
+applyQM=function(q,t){const m=_applyQMv(q,t);try{valFromText(q,t)}catch(e){}return m};
+/* new offers get today's date as the received date */
+const _addQuoteV=addQuote;
+addQuote=function(){const r=R();const n=r.quotes.length;_addQuoteV();const q=r.quotes[n];if(q){q.recv=todayStr();save()}};
+const _uqdV=upQuoteDoc;
+upQuoteDoc=async function(inp){const r=R();const n=(r.quotes||[]).length;const out=await _uqdV(inp);
+ const rr=R();(rr.quotes||[]).slice(n).forEach(q=>{if(!q.recv)q.recv=todayStr();try{valFromText(q,q.ocr||'')}catch(e){}});save();return out};
+/* shortest supplier validity -> outgoing offer validity */
+function shortestVal(r){let best=null;(r&&r.quotes||[]).forEach(q=>{const v=valInfo(q);if(!v.exp)return;if(!best||v.left<best.left)best={recv:v.recv,days:v.days,exp:v.exp,left:v.left,st:v.st,q}});return best}
+function valOfferText(v){if(!v)return '';if(v.days>0)return v.days+' days from offer date'+(v.exp?' (valid until '+v.exp+')':'');return 'Valid until '+v.exp}
+function valUseOffer(){const r=R();const v=shortestVal(r);if(!v)return alert('مفيش عرض مورد فيه صلاحية لسه.');r.tech.validity=valOfferText(v);save();render();toast('اتحطت صلاحية العرض على أقصر صلاحية مورد: '+valOfferText(v));setTimeout(()=>toast(''),2500)}
+/* auto-default the outgoing offer validity while the user has not set it */
+const _tTechV=tTech;
+tTech=function(){const r=R();try{if(r&&r.tech&&!String(r.tech.validity||'').trim()){const v=shortestVal(r);if(v){r.tech.validity=valOfferText(v);save()}}}catch(e){}return _tTechV()};
+/* the validity term field gets a hint + one-click apply */
+const _tfV=tf;
+tf=function(k,label,w,ta){if(k!=='validity')return _tfV(k,label,w,ta);
+ const v=shortestVal(R());const hint=v?'<span class="muted" style="font-size:11px;display:block">أقصر صلاحية بين عروض الموردين: '+esc(valOfferText(v))+' — <a href="#" onclick="valUseOffer();return false">استخدمها</a></span>':'';
+ return _tfV(k,label,w,ta)+hint};
+/* summary of the three dates in the offers tab */
+function valSummary(r){if(!r)return '';let ch=0;(r.quotes||[]).forEach(q=>{ch+=valTouch(q)});if(ch)save();
+ const qs=r.quotes||[];const vv=qs.map(valInfo).filter(v=>v.exp);
+ const soon=vv.filter(v=>v.st==='soon').length,exp=vv.filter(v=>v.st==='expired').length;
+ const near=vv.slice().sort((a,b)=>a.left-b.left)[0];
+ return `<div class="card"><h2>تواريخ الطلب والعروض</h2><div class="row">
+<span>تاريخ الطلب (الاستفسار): <b dir="ltr">${esc(r.date||'-')}</b></span><span>عروض مستلمة: <b>${qs.length}</b></span><span>منها بصلاحية: <b>${vv.length}</b></span>
+${near?`<span>أقرب انتهاء: <b dir="ltr">${esc(near.exp)}</b> (${near.left<0?'منتهي':'باقي '+vDays(near.left)})</span>`:''}
+${soon?`<span style="color:#b26a00">تنتهي خلال ${VSOON} أيام: <b>${soon}</b></span>`:''}${exp?`<span style="color:#c62828">منتهية: <b>${exp}</b></span>`:''}</div>
+<p class="muted">تاريخ استلام العرض بيتحط تلقائي يوم الرفع أو الإدخال وتقدر تعدله. الصلاحية تتحط بالأيام أو بتاريخ انتهاء، وواحد بيحسب التاني من تاريخ الاستلام. صلاحية العرض الصادر (الفني والمالي) بتتظبط افتراضيًا على أقصر صلاحية مورد.</p></div>`}
+const _tQuotesV=tQuotes;tQuotes=function(){const r=R();return valSummary(r)+_tQuotesV()};
+/* comparison export with the three dates */
+exportCmp=async function(){const r=R();const {res}=analyse(r);
+ const rows=[['Supplier','Country','Currency','Incoterm','Lead','Inquiry date','Offer received','Validity (days)','Valid until','Payment',...r.items.map(i=>'Item '+i.no+' ('+S.baseCur+')'),'Total '+S.baseCur,'Technical']];
+ res.forEach(x=>{const v=valInfo(x.q);rows.push([x.q.supplier,x.q.country,x.q.currency,x.q.incoterm,x.q.lead,r.date||'',v.recv||'',v.days!=null?v.days:'',v.exp||'',x.q.payment||'',...r.items.map(i=>{const p=x.per[i.id];return p==null||isNaN(p)?'':+p.toFixed(4)}),x.cov&&!x.miss?+x.tot.toFixed(2):'',x.status])});
+ dl(await makeXlsx(rows),'comparison_'+(r.no||'rfq').replace(/[^\w\-]/g,'_')+'.xlsx')};
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
