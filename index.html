@@ -1555,7 +1555,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291352';
+const BUILD_ID='202611291406';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2531,6 +2531,12 @@ const _prtX=parseRfqText;parseRfqText=function(text){const t2=fixArText(text);co
   r.items=r.items.filter(it=>!BOILER_RE.test(String(it.desc||'')+' '+(it.qty||'')));
   const dirty=r.items.some(it=>String(it.desc||'').split(/\n/).some(l=>BOILER_RE.test(l)));
   if(dirty&&typeof parseText==='function'){const tp=parseText(t2);if(tp.length)r.items=tp}}
+ if((!r.items||!r.items.length)&&typeof parseText==='function'){const tp=parseText(t2);if(tp.length)r.items=tp}
+ r.meta=r.meta||{};const mx=metaExtract(t2);
+ ['client','short','date','deadline'].forEach(k=>{if(!r.meta[k]&&mx[k])r.meta[k]=mx[k]});
+ const _dig=v=>(String(v||'').match(/\d/g)||[]).length;
+ if(mx.no&&(!r.meta.no||/[a-z]{2,}/i.test(String(r.meta.no).replace(/^inq\s*/i,''))||_dig(mx.no)>_dig(r.meta.no)))r.meta.no=mx.no;
+ if(!r.meta.subject&&r.items&&r.items.length){const d=String(r.items[0].desc||'').split('\n')[0].replace(/^\d{1,3}[\.\)\-:]?\s+/,'').replace(/consists?\s*of\s*:?\s*$/i,'').trim();if(d)r.meta.subject=d.slice(0,90)}
  return r};
 /* ---- items review before saving ---- */
 let REVI=null;
@@ -2746,6 +2752,32 @@ function sugWebAdd(i){const r=R();if(!r||!r.sugWeb||!r.sugWeb[i])return;const x=
  r.sugWeb.splice(i,1);save();render();
  toast(exists?(x.email?'الإيميل اتضاف للمحددين (الشركة موجودة في قاعدتك)':'الشركة موجودة في قاعدتك أصلاً'):'اتضافت "'+x.name+' لقاعدة موردينك المحلية'+(x.email?' واتحدد إيميلها':' - مفيش إيميل متأكد منه'));
  setTimeout(()=>toast(''),3000)}
+
+// ════ أوفلاين: استخراج بيانات رأس الطلب من نص المسح ════
+function metaExtract(t){const out={};const T=String(t||'');
+ let m=T.match(/^\s*from\s*[:\-]?\s*(.+?)\s*$/im);
+ if(m){let c=m[1].replace(/\s+/g,' ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/^[^A-Za-z0-9\u0600-\u06ff]+/,'').replace(/[^A-Za-z0-9\u0600-\u06ff)]+$/,'').trim();
+  if(c.length>3&&c.length<=90&&!/page|tel|fax|subject/i.test(c)){out.client=c;
+   const p=c.match(/\(([A-Za-z][A-Za-z0-9&.\- ]{1,24})\)?/);if(p)out.short=p[1].trim()}}
+ if(out.client){const can=(typeof custCanon==='function')?custCanon(out.client):'';if(can)out.client=can}
+ const nl=T.split(/\r?\n/).find(l=>/inquiry\s+no/i.test(l)||/(?:الاستفسار|المناقصة)/.test(l)&&/\d/.test(l));
+ if(nl){const nm=nl.match(/(\d{1,6}\s*\/\s*\d{2,4}(?:\s*[-–—~_]\s*\d{2,4})?)/);
+  if(nm){const n=nm[1].replace(/\s*\/\s*/g,'/').replace(/\s*[-–—~_]\s*/g,'-').trim();
+   if(n.length<=20)out.no='INQ '+n}}
+ m=T.match(/cairo\s*on\s*[:\-]?\s*(\d{1,2}\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*\d{2,4})/i)||T.match(/\bdated\s*[:\-]?\s*(\d{1,2}\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*\d{2,4})/i)||T.match(/(?:تحريرا|تحريرًا|بتاريخ)\s*[:\-]?\s*(\d{1,2}\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*\d{2,4})/);
+ if(m)out.date=m[1].replace(/\s+/g,'');
+ m=T.match(/(?:submit|submission|closing|deadline|offer[s]?\s+(?:by|before|until)|valid\s+until|آخر ميعاد|اخر ميعاد|موعد التقديم)[^\n0-9]{0,50}?(\d{1,2}\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*\d{2,4})/i);
+ if(m)out.deadline=m[1].replace(/\s+/g,'');
+ return out}
+const _applyMetaM=applyMeta;applyMeta=function(m){const r=R();const had=r.date;const ch=_applyMetaM(m);if(m.date&&!had){r.date=m.date;ch.push('التاريخ')}return ch};
+
+// ════ qtyPass: ميكتبش فوق كمية متقريا صح من السطر - يكمل الناقص بس ════
+const _qtyPassX=qtyPass;qtyPass=async function(items){if(!items||!items.length)return;
+ if(items.every(it=>!it.qflag))return; /* كل الكميات واضحة من السطور - متعيدش OCR للعمود */
+ const need=items.filter(it=>it.qflag);if(!need.length)return;
+ const bak=items.map(it=>({qty:it.qty,qflag:it.qflag,qok:it.qok}));
+ await _qtyPassX(items);
+ items.forEach((it,i)=>{if(!bak[i].qflag){it.qty=bak[i].qty;it.qflag=bak[i].qflag;it.qok=bak[i].qok}})};
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
