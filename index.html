@@ -112,7 +112,7 @@ body.dark .stp.on{background:#3f5f86;color:#eaf2fb}
 body.dark .stp.cur{background:#2e7d32;color:#fff}
 body.dark .pvbox .muted{color:#e8eef7}
 body.dark .pvbox{background:#3c4350}
-</style></head><body>
+</style><link rel="manifest" href="manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icons/icon-192.png"></head><body>
 <header><h1><span style="display:inline-flex;align-items:center;gap:10px;direction:ltr"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImdDIiB4MT0iMCIgeTE9IjEiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMGY3NjZlIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjJkM2VlIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNDgiIGZpbGw9InVybCgjZ0MpIi8+PHBvbHlsaW5lIHBvaW50cz0iMjQsNzIgNTAsMjQgNzYsNzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIzOCw3MiA1MCw1MiA2Miw3MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGIzYjRhIiBzdHJva2Utb3BhY2l0eT0iLjU1IiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMjQiIHI9IjYiIGZpbGw9IiNmZGU2OGEiLz48L3N2Zz4=" width="38" height="38" alt="OM Apex" style="display:block"><span style="font-family:Segoe UI,DejaVu Sans,Arial;font-size:24px;letter-spacing:5px;line-height:1;direction:ltr;unicode-bidi:isolate;white-space:nowrap"><span style="font-weight:300;color:#fff">OM</span> <span style="font-weight:800;color:#67e8f9">APEX</span></span></span></h1>
 <label style="color:#fff">طلب التسعير الحالي<select id="cur" onchange="setCur(this.value)"></select></label>
 <button class="b g" onclick="newRfq()">+ طلب تسعير جديد</button>
@@ -1557,7 +1557,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291645';
+const BUILD_ID='202611291755';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -3066,4 +3066,4 @@ async function hostedLoad(){const els=[...document.querySelectorAll('script[data
  catch(err){msg.innerHTML='تعذر تحميل ملفات البرنامج ('+String(err.message||err)+'). لازم فولدر assets يتحط جنب index.html وتفتح البرنامج من لينك الموقع (مش من ملف).'; throw err}}
 hostedLoad().then(boot);
 </script>
-</body></html>
+<script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}</script></body></html>
