@@ -1555,7 +1555,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291316';
+const BUILD_ID='202611291352';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2696,6 +2696,10 @@ reviCard=function(){const its=REVI.items;
  </div>`}
 
 // ════ بحث أونلاين عن موردين (زرار الاقتراحات) - Gemini + بحث جوجل ════
+function sugWebTerms(r){const out=[];const seen=new Set();
+ const add=t=>{t=String(t||'').toLowerCase();if(!t||seen.has(t))return;if(!/[a-z\u0600-\u06ff]/.test(t))return;if(/^(19|20)\d{2}$/.test(t))return;if(SUGSTOP.has(t))return;seen.add(t);out.push(t)};
+ (r.items||[]).forEach(it=>{sugToks(it.desc).forEach(t=>{if(/[a-z\u0600-\u06ff]/.test(t)&&t.length>=3)add(t)})});
+ return out.slice(0,10)}
 async function _sugGemWeb(prompt,grounded){const ks=llKeys();if(!ks.length)throw new Error('مفيش مفتاح AI شغال. حط مفتاح Gemini المجاني في الإعدادات ← الذكاء الاصطناعي.');
  const k=ks.find(x=>x.provider==='gemini')||ks[0];
  if(k.provider!=='gemini')throw new Error('البحث الأونلاين بيشتغل بمفتاح Google Gemini بس (المجاني من AI Studio).');
@@ -2704,6 +2708,7 @@ async function _sugGemWeb(prompt,grounded){const ks=llKeys();if(!ks.length)throw
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(k.model||PMODEL.gemini)+':generateContent?key='+encodeURIComponent(k.key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const txt=await r.text();let j;try{j=JSON.parse(txt)}catch(e){j={}}
  if(!r.ok){const msg=(j.error&&(j.error.message||j.error))||txt.slice(0,150);
+  if(r.status===429||/quota|rate.?limit|exhaust/i.test(String(msg))){const er=new Error('quota');er.quota=true;throw er}
   if(grounded&&/tool|ground|search|supported|Invalid/i.test(String(msg)))return _sugGemWeb(prompt,false);
   const er=new Error('Gemini رجّع خطأ '+r.status+': '+String(msg).slice(0,160));er.status=r.status;throw er}
  const cand=(j.candidates||[])[0]||{};const out=((cand.content||{}).parts||[]).map(x=>x.text||'').join('');
@@ -2712,8 +2717,8 @@ async function _sugGemWeb(prompt,grounded){const ks=llKeys();if(!ks.length)throw
  return{out,grounded,srcs}}
 async function sugWebSearch(){const r=R();if(!r)return;
  if(!llKeys().length)return alert('محتاج مفتاح Gemini المجاني الأول:\nالإعدادات ← الذكاء الاصطناعي ← "+ إضافة مفتاح".');
- const {codes,words}=sugSets(r);
- const terms=[...codes,...words].slice(0,8).join(', ');
+ const kwArr=sugWebTerms(r);
+ const terms=kwArr.slice(0,8).join(', ');
  if(!terms)return alert('ضيف بنود للطلب الأول عشان أعرف أدور على إيه.');
  if(!confirm('🔎 البحث الأونلاين هيبعت كلمات البنود بس (نص، مش الملف ولا بيانات العميل) لجوجل عشان يلاقي موردين بيعملوا في: '+terms+'\n\nموافق؟'))return;
  toast('بدوّر على موردين أونلاين ... استنى');
@@ -2724,7 +2729,11 @@ async function sugWebSearch(){const r=R();if(!r)return;
   r.sugWeb=arr.slice(0,8).map(x=>({name:String(x.company||'').slice(0,80),country:String(x.country||''),website:String(x.website||''),email:SUGMAIL(x.email)?String(x.email).trim():'',why:String(x.why||''),grounded}));
   r.sugWebNote=grounded?('نتايج مدعومة ببحث جوجل'+(srcs.length?' ('+srcs.length+' مصدر)':'')+' - راجع الموقع بنفسك قبل الإرسال.'):'المفتاح المجاني مش مفعّل عليه بحث جوجل المباشر، فالنتايج دي من معرفة الموديل بس: غير مؤكدة ومحتاجة تحقق يدوي قبل أي تواصل.';
   save();render();toast('')}
- catch(e){toast('');alert('البحث فشل: '+e.message)}}
+ catch(e){toast('');
+  if(e&&e.quota){const kw=sugWebTerms(r).join(' ');
+   let copied=false;try{navigator.clipboard&&navigator.clipboard.writeText(kw);copied=true}catch(e2){}
+   alert('البحث الأونلاين مش متاح على الباقة المجانية دلوقتي: حصة جوجل خلصت (بتتجدد يومياً، جرب بكرة).\n\n'+(copied?'اتنسختلك كلمات البحث - ابعتها لمساعدك على تيليجرام وهو يدورلك على الموردين:\n':'كلمات البحث (انسخها وابعتها لمساعدك يدورلك):\n')+kw);return}
+  alert('البحث فشل: '+e.message)}}
 function sugWebHtml(r){const w=r.sugWeb||[];if(!w.length)return '';
  return `<div style="margin-top:10px;border-top:1px solid var(--bd,#d3dae3);padding-top:6px"><b>🔎 نتايج البحث الأونلاين (${w.length})</b>
  <p class="muted" style="margin:2px 0">${esc(r.sugWebNote||'غير مؤكدة - راجع بنفسك.')}</p>
