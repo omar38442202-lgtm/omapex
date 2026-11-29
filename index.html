@@ -1088,7 +1088,7 @@ function exRun(){EXL=exFind(document.getElementById('ext').value);const e=docume
  e.innerHTML=`<p><b>${EXL.length}</b> إيميل مميّز:</p><textarea dir="ltr" readonly style="height:120px">${esc(EXL.join('\n'))}</textarea><div class="row" style="margin-top:6px"><button class="b o" onclick="navigator.clipboard.writeText(EXL.join('\\r\\n'));toast('اتنسخ');setTimeout(()=>toast(''),1200)">نسخ الكل</button><button class="b g" onclick="exAdd()">إضافة للقاعدة (تحت)</button></div><div id="exm" class="muted"></div>`}
 function exAdd(){try{const w=document.querySelector('#sfhost iframe').contentWindow;const stat={added:0,merged:0,dup:0,skipped:0};const u=document.getElementById('exu').value.trim();EXL.forEach(e=>w.addRec({email:e,brand:exb.value.trim(),company:exc.value.trim(),country:exk.value.trim(),source:u||'Email extractor',list:'Extracted '+todayStr()},stat,''));w.save();if(w.refreshOpts)w.refreshOpts();w.render();document.getElementById('exm').textContent='اتضاف '+stat.added+' جديد، '+stat.merged+' اتدمج، '+stat.dup+' مكرر.'}catch(e){document.getElementById('exm').textContent='تعذر الإضافة للقاعدة: '+e.message+' (انسخ الإيميلات وضيفها بزرار الاستيراد).'}}
 /* ---- tabs + render ---- */
-TABS.length=0;[['dash','لوحة المتابعة'],['rfq','طلبات التسعير'],['quotes','عروض الموردين'],['cmp','المقارنة والترشيح'],['tech','العرض الفني'],['fin','العرض المالي'],['auth','التفويضات'],['lists','العملاء والموردين'],['lsup','موردين محليين (مصر)'],['tpl','قوالب الشركات'],['sf','قاعدة الموردين (إيميلات)'],['set','الإعدادات']].forEach(x=>TABS.push(x));
+TABS.length=0;[['dash','لوحة المتابعة'],['rfq','طلبات التسعير'],['clients','العملاء'],['quotes','عروض الموردين'],['cmp','المقارنة والترشيح'],['tech','العرض الفني'],['fin','العرض المالي'],['auth','التفويضات'],['lists','العملاء والموردين'],['lsup','موردين محليين (مصر)'],['tpl','قوالب الشركات'],['sf','قاعدة الموردين (إيميلات)'],['set','الإعدادات']].forEach(x=>TABS.push(x));
 render=function(){ensureS();themeApply();
  const sel=document.getElementById('cur');sel.innerHTML=rfqSorted().map(r=>`<option value="${r.id}" ${r.id===S.cur?'selected':''}>${esc(r.no||'بدون رقم')} - ${esc(r.subject||r.client||'')}</option>`).join('')||'<option>لا توجد طلبات</option>';
  if(!TABS.some(t=>t[0]===S.tab))S.tab='dash';
@@ -1098,7 +1098,7 @@ render=function(){ensureS();themeApply();
  const noR=['dash','set','lists','tpl','auth'];
  if(S.tab==='ord'){m.innerHTML=tOrd();return}if(S.tab==='rep'){m.innerHTML=tRep();return}if(S.tab==='ship'){m.innerHTML=tShip();return}
  if(S.tab==='dash'){m.innerHTML=tDash();return}
- if(S.tab==='set'){m.innerHTML=tSet();return}if(S.tab==='lists'){m.innerHTML=tLists();return}if(S.tab==='lsup'){m.innerHTML=tLsup();return}if(S.tab==='tpl'){m.innerHTML=tTpl();tplLoad();return}
+ if(S.tab==='set'){m.innerHTML=tSet();return}if(S.tab==='lists'){m.innerHTML=tLists();return}if(S.tab==='clients'){m.innerHTML=tClients();return}if(S.tab==='lsup'){m.innerHTML=tLsup();return}if(S.tab==='tpl'){m.innerHTML=tTpl();tplLoad();return}
  if(S.tab==='auth'){m.innerHTML=tAuth();return}
  if(!R()){m.innerHTML='<div class="card">ابدأ بإضافة طلب تسعير جديد من الزرار الأخضر فوق.</div>';return}
  const r=R();if(!r.tech)r.tech={};m.innerHTML={rfq:tRfq,quotes:tQuotes,cmp:tCmp,tech:tTech,fin:tFin}[S.tab]()}
@@ -1345,12 +1345,12 @@ function lsRefresh(){const t=document.getElementById('lstb');if(!t)return;const 
 
 /* ================= v5i: order lifecycle (status, cheques, purchase invoices, shipping/waybills, timeline) + role accounts (UI-only) ================= */
 const ROLE_NAME={admin:'مدير',accountant:'محاسب',purchasing:'مشتريات',sales:'مبيعات',rep:'مندوب مشتريات',user:'مستخدم (كل الشاشات)'};
-const ALLTABS=[['dash','لوحة المتابعة'],['rfq','طلبات التسعير'],['ord','حالة الطلب والتنفيذ'],['quotes','عروض الموردين'],['cmp','المقارنة والترشيح'],['tech','العرض الفني'],['fin','العرض المالي'],['auth','التفويضات'],['rep','مهمة المندوب'],['ship','شركات الشحن'],['lists','العملاء والموردين'],['lsup','موردين محليين (مصر)'],['tpl','قوالب الشركات'],['sf','قاعدة الموردين (إيميلات)'],['set','الإعدادات']];
+const ALLTABS=[['dash','لوحة المتابعة'],['rfq','طلبات التسعير'],['clients','العملاء'],['ord','حالة الطلب والتنفيذ'],['quotes','عروض الموردين'],['cmp','المقارنة والترشيح'],['tech','العرض الفني'],['fin','العرض المالي'],['auth','التفويضات'],['rep','مهمة المندوب'],['ship','شركات الشحن'],['lists','العملاء والموردين'],['lsup','موردين محليين (مصر)'],['tpl','قوالب الشركات'],['sf','قاعدة الموردين (إيميلات)'],['set','الإعدادات']];
 const SECS=[['chq','الشيكات'],['inv','فواتير الشراء'],['ship','الشحن والبوليصة']];
 const ROLE_DEF={
  accountant:{tabs:['dash','ord','fin','lists'],sec:['chq','inv'],hideCust:false,buy:false},
  purchasing:{tabs:['dash','rfq','ord'],sec:[],hideCust:true,buy:false},
- sales:{tabs:['dash','rfq','ord','tech','fin','auth','lists'],sec:['ship'],hideCust:false,buy:false},
+ sales:{tabs:['dash','rfq','clients','ord','tech','fin','auth','lists'],sec:['ship'],hideCust:false,buy:false},
  rep:{tabs:['rep','ord','ship','lsup'],sec:['inv','ship'],hideCust:true,buy:false}};
 const ROLE_WARN='⚠ الصلاحيات دي بتخفي الشاشات والبيانات من الواجهة بس، مش حماية حقيقية: كل المستخدمين بيفتحوا نفس المخزن المشفّر بنفس المفتاح، وأي حد معاه الجهاز أو ملف البيانات ومعرفة تقنية (أو بيفتح أدوات المتصفح) يقدر يشوف كل حاجة. استخدمها لتنظيم الشغل، مش لإخفاء حاجة سرية فعلاً. الحماية الحقيقية محتاجة سيرفر.';
 /* ---- editable lists (admin): statuses, shipment states, supplier categories, currencies ---- */
@@ -1555,7 +1555,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291421';
+const BUILD_ID='202611291428';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2802,6 +2802,38 @@ function custClean(){S.customers=S.customers||[];const before=S.customers.length
  S.customers=out;const removed=before-out.length;if(removed)save();return removed}
 const _tListsC=tLists;tLists=function(){custClean();return _tListsC()};
 const _bootC=boot;boot=function(){_bootC();try{custClean()}catch(e){}};
+
+/* ================= v5y: clients tab — one row per deduped client, his requests sorted newest first, submitted/pending filter ================= */
+function clGroups(){const g={};
+ (S.customers||[]).forEach(c=>{const n=String(c.name||'').trim();if(!n)return;const b=custBaseKey(n);const e=g[b]=g[b]||{base:b,name:'',short:'',ar:'',reqs:[]};
+  e.name=custCanon(n)||n;if(c.short&&!e.short)e.short=c.short;if(c.ar&&!e.ar)e.ar=c.ar});
+ (S.rfqs||[]).forEach(r=>{const n=String(r.client||'').trim();if(!n)return;const b=custBaseKey(n);const e=g[b]=g[b]||{base:b,name:'',short:'',ar:'',reqs:[]};
+  if(!e.name)e.name=custCanon(n)||n;e.reqs.push(r)});
+ return Object.values(g).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'))}
+function clSt(r){const n=rStatus(r);const o=statObj(n);const k=o?o.k:'';
+ if(k==='cancel')return 'cancel';
+ if(o&&o.qc)return 'sub';
+ return 'pend'}
+function clCounts(e){const c={sub:0,pend:0,cancel:0};e.reqs.forEach(r=>c[clSt(r)]++);return c}
+function clOpen(b){S.clView=S.clView||{};S.clView.key=b;save();render()}
+function clFilt(f){S.clView.f=f;save();render()}
+function clGo(id){S.cur=id;S.tab='rfq';save();render()}
+function clStTag(r){const st=clSt(r);const n=rStatus(r);
+ return st==='sub'?'<span class="tag t-ok">'+esc(n)+'</span>':st==='cancel'?'<span class="tag t-no">'+esc(n)+'</span>':'<span class="tag t-pend">'+esc(n)+'</span>'}
+function tClients(){const v=S.clView=S.clView||{key:'',f:'all'};const gs=clGroups();
+ const sel=gs.find(e=>e.base===v.key);
+ const list=`<div class="card"><h2>العملاء (${gs.length})</h2><div class="note">كل عميل سطر واحد (الأسماء اللي بتختلف في أقواس أو علامات بس بتتحسب عميل واحد). دوس "طلباته" عشان تشوف كل طلبات التسعير بتاعته.</div><div class="scroll"><table><tr><th>العميل</th><th>المختصر</th><th>طلباته</th><th>اتقدّم</th><th>مستني</th><th></th></tr>${gs.map(e=>{const c=clCounts(e);return `<tr${v.key===e.base?' class="warn"':''}><td><b>${esc(e.name)}</b>${e.ar?'<div class="muted">'+esc(e.ar)+'</div>':''}</td><td>${esc(e.short)}</td><td>${e.reqs.length||'-'}</td><td>${c.sub?'<span class="tag t-ok">'+c.sub+'</span>':'-'}</td><td>${c.pend?'<span class="tag t-pend">'+c.pend+'</span>':'-'}</td><td><button class="b s ${v.key===e.base?'':'o'}" onclick="clOpen('${e.base}')">${v.key===e.base?'مفتوح':'طلباته'}</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">مفيش عملاء لسه.</td></tr>'}</table></div></div>`;
+ if(!sel)return list+`<div class="card"><p class="muted">اختار عميل من القايمة فوق عشان تشوف طلباته.</p></div>`;
+ const fb=v.f||'all';
+ const rows=sel.reqs.map((r,i)=>({r,i})).filter(x=>fb==='all'||clSt(x.r)===fb)
+  .sort((a,b)=>{const ta=pDate(a.r.date),tb=pDate(b.r.date);return ((tb?tb.getTime():0)-(ta?ta.getTime():0))||(b.i-a.i)});
+ const c=clCounts(sel);
+ const fBtn=(k,t)=>`<button class="b s ${fb===k?'':'o'}" onclick="clFilt('${k}')">${t}</button>`;
+ return list+`<div class="card"><h2>طلبات ${esc(sel.name)} (${sel.reqs.length})</h2>
+ <div class="row" style="margin-bottom:8px">${fBtn('all','الكل ('+sel.reqs.length+')')}${fBtn('sub','اتقدّم العرض ('+c.sub+')')}${fBtn('pend','مستني ('+c.pend+')')}</div>
+ <div class="scroll"><table><tr><th>رقم الاستفسار</th><th>التاريخ</th><th>الموضوع</th><th>آخر ميعاد</th><th>البنود</th><th>العروض</th><th>الحالة</th><th></th></tr>
+ ${rows.map(({r})=>`<tr><td><b>${esc(r.no||'بدون رقم')}</b></td><td>${esc(r.date||'-')}</td><td style="max-width:280px">${esc(r.subject||'')}</td><td>${esc(r.deadline||'-')}</td><td>${r.items.length}</td><td>${r.quotes.length||'-'}</td><td>${clStTag(r)}</td><td><button class="b s" onclick="clGo('${r.id}')">فتح</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">مفيش طلبات مطابقة للفلتر ده.</td></tr>'}</table></div>
+ <p class="muted">الترتيب: الأحدث أولًا بتاريخ الاستفسار. "اتقدّم العرض" = حالة "اتقدم العرض" أو أبعد (اتقبل، اتشترى، اتشحن... إلخ) — بتتحدد تلقائيًا لما ينزل عرض فني أو مالي، أو يدويًا من خانة الحالة في الطلب. الملغي بيظهر في "الكل" بس.</p></div>`}
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
