@@ -1003,10 +1003,10 @@ ${sorted.map(({r,d,dd,closed})=>{const cls=closed?'':dd==null?'':dd<0?'bad':dd<=
 <p class="muted">الأحمر: عدّى ميعاد التقديم. الأصفر: باقي 3 أيام أو أقل. صيغة التاريخ المفهومة: 25/11/2026 أو 25-11-2026 أو 2026-11-25. "اتقدم العرض" بتتحدد لوحدها لما تنزل عرض فني أو مالي، وتقدر تغيّرها بإيدك.</p></div>`}
 /* ---- customers / people / suppliers ---- */
 function custSave(){const r=R();if(!r.client)return toast('اكتب اسم العميل الأول');addCust(r.client,r.clientShort);save();render();toast('اتحفظ في العملاء');setTimeout(()=>toast(''),1500)}
-function addCust(name,short){name=(name||'').trim();if(!name)return;const k=name.toLowerCase();const c=S.customers.find(x=>x.name.toLowerCase()===k);if(c){if(short&&!c.short)c.short=short}else S.customers.push({id:uid(),name,short:short||'',ar:''})}
+function addCust(name,short){name=(name||'').trim();if(!name)return;const ks=(typeof custKeys==='function'?custKeys(name):[name.toLowerCase()]);const c=S.customers.find(x=>(typeof custKeys==='function'?custKeys(x.name):[x.name.toLowerCase()]).some(k=>ks.includes(k)));if(c){if(short&&!c.short)c.short=short;if(name!==c.name){c.aliases=[...new Set([...(c.aliases||[]),name])]}}else S.customers.push({id:uid(),name,short:short||'',ar:''})}
 function custPick(id){const c=S.customers.find(x=>x.id===id);if(!c)return;const r=R();r.client=c.name;r.clientShort=c.short||'';save();render()}
 const _tRfq0=tRfq;
-tRfq=function(){const r=R();let h=_tRfq0();const sel=`<label style="width:200px">عملاء محفوظين<select onchange="custPick(this.value)"><option value="">اختر عميل...</option>${S.customers.map(c=>`<option value="${c.id}">${esc(c.short||c.name)}</option>`).join('')}</select></label><button class="b o s" onclick="custSave()" title="يحفظ العميل الحالي في القايمة">حفظ العميل</button>${compSel("R().company=this.value;save();render()",rpid(r))}<label style="width:130px">اتبعت لـ (عدد موردين)<input type="number" min="0" value="${esc(r.sentCount||'')}" oninput="R().sentCount=this.value;save()"></label>`;
+tRfq=function(){const r=R();let h=_tRfq0();const sel=`<label style="width:200px">عملاء محفوظين<select onchange="custPick(this.value)"><option value="">اختر عميل...</option>${S.customers.filter(c=>((c.short||c.name)||'').trim()).map(c=>`<option value="${c.id}">${esc(c.short||c.name)}</option>`).join('')}</select></label><button class="b o s" onclick="custSave()" title="يحفظ العميل الحالي في القايمة">حفظ العميل</button>${compSel("R().company=this.value;save();render()",rpid(r))}<label style="width:130px">اتبعت لـ (عدد موردين)<input type="number" min="0" value="${esc(r.sentCount||'')}" oninput="R().sentCount=this.value;save()"></label>`;
  return h.replace('<button class="b r" onclick="delRfq()">',sel+'<button class="b r" onclick="delRfq()">')};
 const _applyMeta0=applyMeta;applyMeta=function(m){const o=_applyMeta0(m);try{const r=R();if(r&&r.client)addCust(r.client,r.clientShort)}catch(e){}return o};
 function syncSups(){S.sups=S.sups||[];const key=n=>String(n||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,'');S.rfqs.forEach(r=>r.quotes.forEach(q=>{if(!q.supplier)return;let s=S.sups.find(x=>key(x.name)===key(q.supplier));if(!s){s={id:uid(),name:q.supplier,country:'',contact:'',email:'',phone:'',website:''};S.sups.push(s)}['country','contact','email','phone','website'].forEach(k=>{if(q[k]&&!s[k])s[k]=q[k]})}))}
@@ -1555,7 +1555,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291406';
+const BUILD_ID='202611291421';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2769,7 +2769,15 @@ function metaExtract(t){const out={};const T=String(t||'');
  m=T.match(/(?:submit|submission|closing|deadline|offer[s]?\s+(?:by|before|until)|valid\s+until|آخر ميعاد|اخر ميعاد|موعد التقديم)[^\n0-9]{0,50}?(\d{1,2}\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*\d{2,4})/i);
  if(m)out.deadline=m[1].replace(/\s+/g,'');
  return out}
-const _applyMetaM=applyMeta;applyMeta=function(m){const r=R();const had=r.date;const ch=_applyMetaM(m);if(m.date&&!had){r.date=m.date;ch.push('التاريخ')}return ch};
+applyMeta=function(m){const r=R();const ch=[];
+ const appDate=v=>{const x=String(v||'').replace(/\s+/g,'').split(/[\/\-.]/);return x.length===3?((+x[0])+'-'+(+x[1])+'-'+x[2]):String(v||'')};
+ if(m.no){const cur=String(r.no||'');if(!cur||/[a-z]{2,}/i.test(cur.replace(/^inq\s*/i,''))){r.no=m.no;ch.push('الرقم')}}
+ if(m.client&&(!r.client||/^[^A-Za-z0-9\u0600-\u06ff]/.test(String(r.client).trim()))){r.client=m.client;ch.push('العميل')}
+ if(m.short&&!r.clientShort){r.clientShort=m.short;ch.push('الاسم المختصر')}
+ if(m.deadline&&!r.deadline){r.deadline=appDate(m.deadline);ch.push('آخر ميعاد')}
+ if(m.subject&&!r.subject){r.subject=m.subject;ch.push('الموضوع')}
+ if(m.date){const d=appDate(m.date);if((!r.date||r.date===todayStr())&&r.date!==d){r.date=d;ch.push('التاريخ')}}
+ return ch};
 
 // ════ qtyPass: ميكتبش فوق كمية متقريا صح من السطر - يكمل الناقص بس ════
 const _qtyPassX=qtyPass;qtyPass=async function(items){if(!items||!items.length)return;
@@ -2778,6 +2786,22 @@ const _qtyPassX=qtyPass;qtyPass=async function(items){if(!items||!items.length)r
  const bak=items.map(it=>({qty:it.qty,qflag:it.qflag,qok:it.qok}));
  await _qtyPassX(items);
  items.forEach((it,i)=>{if(!bak[i].qflag){it.qty=bak[i].qty;it.qflag=bak[i].qflag;it.qok=bak[i].qok}})};
+
+// ════ تنضيف العملاء المكررين: دمج بالاسم المطبّع + حذف الفاضي ════
+function custKeys(n){const ks=[custBaseKey(n)||String(n||'').toLowerCase()];
+ (String(n||'').match(/\(([^)]{2,30})\)/g)||[]).forEach(p=>{const k=custBaseKey(p.replace(/[()]/g,''));if(k)ks.push(k)});
+ return [...new Set(ks)]}
+function custClean(){S.customers=S.customers||[];const before=S.customers.length;
+ const list=S.customers.filter(c=>((c.name||'')+'').trim());
+ const by={},out=[];
+ list.forEach(c=>{const ks=custKeys(c.name);const hit=ks.map(k=>by[k]).find(Boolean);
+  if(!hit){ks.forEach(k=>{by[k]=c});out.push(c)}
+  else{const a=hit;if(!a.short&&c.short)a.short=c.short;if(!a.ar&&c.ar)a.ar=c.ar;
+   a.aliases=[...new Set([...(a.aliases||[]),c.name,...(c.aliases||[])].filter(v=>v&&v!==a.name))];
+   ks.forEach(k=>{by[k]=a})}});
+ S.customers=out;const removed=before-out.length;if(removed)save();return removed}
+const _tListsC=tLists;tLists=function(){custClean();return _tListsC()};
+const _bootC=boot;boot=function(){_bootC();try{custClean()}catch(e){}};
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
