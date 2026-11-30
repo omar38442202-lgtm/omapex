@@ -939,7 +939,7 @@ async function buildFin(r){const pid=rpid(r);const tpl=addFinCols(PRDOCS[pid].te
  const rows=techItems(r).map((i,k)=>tpl.rowTpl.replace('@@NO@@',()=>xe(i.no)).replace('@@QTY@@',()=>xe(i.qty)).replace('@@UP@@',()=>xe(f2(F.rows[k].up))).replace('@@TT@@',()=>xe(f2(F.rows[k].tt))).replace('@@DESC@@',()=>(i.lines.length?i.lines:['']).map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join(''))).join('');
  const totL=['Total: '+f2(F.tot)+' '+cur];
  if(F.vatMode==='add'){totL.push('VAT '+F.vatPc+'%: '+f2(F.vatAmt)+' '+cur);totL.push('Grand Total including VAT: '+f2(F.grand)+' '+cur)}
- totL.push(vatStatement(r));{const _sl=shipLine(r,rLang(r)==='ar');if(_sl)totL.push(_sl)}
+ altLines(r,F,cur,rLang(r)==='ar').forEach(l=>totL.push(l));totL.push(vatStatement(r));{const _sl=shipLine(r,rLang(r)==='ar');if(_sl)totL.push(_sl)}
  const totP=totL.map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join('');
  const fixT=s=>s.replace(/Technical\s+Offer/gi,'Financial Offer');
  const xml=tpl.head+fixT(fillTok(tpl.pre,m))+tpl.tblHead+rows+tpl.tblTail+totP+fixT(fillTok(tpl.post,m));z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
@@ -1557,7 +1557,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611301218';
+const BUILD_ID='202611301257';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -1938,7 +1938,7 @@ async function buildComb(r){const pid=rpid(r);const c=(S.prof[pid]||{}).comb;if(
   return c.tpl.rowTpl.replace('@@NO@@',()=>xe(it.no)).replace('@@QTY@@',()=>xe(it.qty)).replace('@@UNIT@@',()=>xe(it.unit||'')).replace('@@UP@@',()=>xe(f2(up))).replace('@@TT@@',()=>xe(f2(tt))).replace('@@NOTES@@','').replace('@@DESC@@',()=>String(it.tdesc!=null?it.tdesc:it.desc).split(/\r?\n/).filter(x=>x.trim()).map(l=>c.tpl.linePara.replace('@@LINE@@',()=>xe(l))).join(''))}).join('');
  const vlines=[];
  if(F.vatMode==='add'){vlines.push('الإجمالي: '+f2(F.tot)+' '+cur);vlines.push('ضريبة القيمة المضافة '+F.vatPc+' %: '+f2(F.vatAmt)+' '+cur);vlines.push('الإجمالي شامل الضريبة: '+f2(F.grand)+' '+cur)}
- if(!hasVat)vlines.push(vatStatementAr(r));
+ altLines(r,F,cur,true).forEach(l=>vlines.push(l));if(!hasVat)vlines.push(vatStatementAr(r));
  if(!hasShip){const _sl=shipLine(r,true);if(_sl)vlines.push(_sl)}
  const vatP=vlines.map(l=>c.tpl.linePara.replace('@@LINE@@',()=>xe(l))).join('');
  const mig=combTplMigrate(c.tpl,r);
@@ -2074,7 +2074,7 @@ async function buildUtpl(r,kind,u){const pid=rpid(r);
  const vlines=[];
  if(kind!=='tech'){vlines.push((ar?'الإجمالي: ':'Total: ')+f2(F.tot)+' '+cur);
   if(F.vatMode==='add'){vlines.push((ar?'ضريبة القيمة المضافة '+F.vatPc+' %: ':'VAT '+F.vatPc+'%: ')+f2(F.vatAmt)+' '+cur);vlines.push((ar?'الإجمالي شامل الضريبة: ':'Grand Total including VAT: ')+f2(F.grand)+' '+cur)}
-  if(!hasVat)vlines.push(ar?vatStatementAr(r):vatStatementEn(r));if(!hasShip){const _sl=shipLine(r,ar);if(_sl)vlines.push(_sl)}}
+  altLines(r,F,cur,ar).forEach(l=>vlines.push(l));if(!hasVat)vlines.push(ar?vatStatementAr(r):vatStatementEn(r));if(!hasShip){const _sl=shipLine(r,ar);if(_sl)vlines.push(_sl)}}
  const vatP=vlines.map(l=>u.tpl.linePara.replace('@@LINE@@',()=>xe(l))).join('');
  const xml=u.tpl.head+fillTok(u.tpl.pre,m)+u.tpl.tblHead+rows+u.tpl.tblTail+vatP+fillTok(u.tpl.post,m);
  z.file('word/document.xml',xml);await applyRoles(z,pid,kind,1);
@@ -3121,6 +3121,33 @@ tQuotes=function(){let h=_tQuotesZ4();
  h=h.replace(/(<textarea oninput="setP\((\d+),'([^']+)','offered',this\.value\)">[^<]*<\/textarea>)/g,(m,g,qi,id)=>g+'<br><button class="b o s" style="margin-top:3px" title="انسخ اسم/وصف البند من الطلب" onclick="offCopy('+qi+',\''+id+'\')">انسخ اسم البند</button>');
  h=h.replace(/(<th>اللي بيعرضه \(موديل\/مواصفات\)<\/th>)/g,'$1');
  return h};
+
+/* ===== v5z5: alternative options per request item (e.g. petrol vs electric), kept out of totals/coverage ===== */
+const isAlt=it=>!!(it&&it.alt);
+const mainItems=r=>(r.items||[]).filter(it=>!it.alt);
+const altLetter=(r,parent)=>String.fromCharCode(66+(r.items||[]).filter(x=>x.alt&&x.altOf===parent.id).length);
+function itemAddAlt(i){const r=R();const p=r.items[i];if(!p)return;if(p.alt)return alert('ضيف الخيار البديل من البند الأصلي.');
+ const L=altLetter(r,p);let last=i;r.items.forEach((x,k)=>{if(x.alt&&x.altOf===p.id&&k>last)last=k});
+ const first=String(p.desc||'').split('\n');first[0]='Option '+L+' – '+first[0];
+ r.items.splice(last+1,0,{id:uid(),no:String(p.no)+'-'+L,desc:first.join('\n'),qty:p.qty,unit:p.unit||'',alt:true,altOf:p.id,altL:L});save();render()}
+function itemDel(i){const r=R();const it=r.items[i];if(!it)return;if(!it.alt){const n=r.items.filter(x=>x.alt&&x.altOf===it.id).length;if(n&&!confirm('البند ده ليه '+n+' خيار بديل. هيتحذفوا معاه. تكمل؟'))return;r.items=r.items.filter(x=>x.id!==it.id&&!(x.alt&&x.altOf===it.id))}else r.items.splice(i,1);save();render()}
+const _tRfqZ5=tRfq;
+tRfq=function(){let h=_tRfqZ5();const r=R();
+ h=h.replace(/<button class="b r s" onclick="R\(\)\.items\.splice\((\d+),1\);save\(\);render\(\)">حذف<\/button>/g,(m,i)=>{const it=r.items[+i]||{};return (it.alt?'<span class="tag t-pend" title="خيار بديل للبند '+esc(String(it.no).split('-')[0])+'">خيار '+esc(it.altL||'B')+'</span> ':'<button class="b o s" title="ضيف خيار بديل لنفس البند (مثلاً موتور كهرباء بدل بنزين) بسعره الخاص" onclick="itemAddAlt('+i+')">＋ خيار بديل</button> ')+'<button class="b r s" onclick="itemDel('+i+')">حذف</button>'});
+ return h};
+const _analyseZ5=analyse;
+analyse=function(r){if(!(r.items||[]).some(x=>x.alt))return _analyseZ5(r);
+ const full=_analyseZ5(r);const mr=Object.assign({},r,{items:mainItems(r)});const mn=_analyseZ5(mr);
+ mn.res.forEach((x,k)=>{x.per=full.res[k].per;Object.assign(x.flagged,full.res[k].flagged)});
+ return {res:mn.res,best:full.best}};
+const _finTotalsZ5=finTotals;
+finTotals=function(r){const F=_finTotalsZ5(r);if(!(r.items||[]).some(x=>x.alt))return F;
+ let tot=0;r.items.forEach((it,k)=>{if(!it.alt&&F.rows[k]&&!isNaN(F.rows[k].tt))tot+=F.rows[k].tt});
+ let miss=0;r.items.forEach((it,k)=>{if(!it.alt&&F.rows[k]&&isNaN(F.rows[k].up))miss++});
+ F.tot=tot;F.miss=miss;F.vatAmt=F.vatMode==='add'?F.tot*F.vatPc/100:0;F.grand=F.tot+F.vatAmt;return F};
+function altLines(r,F,cur,ar){const out=[];(r.items||[]).forEach((it,k)=>{if(!it.alt)return;const par=r.items.find(x=>x.id===it.altOf);const t=F.rows[k]?F.rows[k].tt:NaN;if(isNaN(t))return;
+ out.push(ar?'خيار بديل '+it.no+(par?' (بدل البند '+par.no+')':'')+': الإجمالي '+f2(t)+' '+cur:'Alternative option '+it.no+(par?' (instead of item '+par.no+')':'')+': Total '+f2(t)+' '+cur)});
+ if(out.length)out.unshift(ar?'الإجمالي أعلاه للبنود الأساسية فقط. الخيارات البديلة بأسعارها منفصلة (يُختار واحد من كل بند):':'The total above covers the main items only. Alternative options are priced separately (one option per item to be selected):');return out}
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
