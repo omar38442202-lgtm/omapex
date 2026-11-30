@@ -1022,7 +1022,7 @@ function fxBanner(r){const m=fxMissing(r);if(!m.length)return '';return `<div st
 const _tQuotes0=tQuotes;tQuotes=function(){const r=R();return fxBanner(r)+_tQuotes0().replace(/<div class="card">\s*<div class="row">\s*\$\{qf/,'$&')};
 /* quote card: contacts + flagged cells */
 const _qCard0=qCard;qCard=function(r,q,qi){let h=_qCard0(r,q,qi);const cf=`<div class="row" style="margin-top:6px;width:100%">${qf(qi,'contact','الشخص المسؤول','170px')}${qf(qi,'email','إيميل','220px')}${qf(qi,'phone','تليفون','150px')}${qf(qi,'website','موقع','170px')}</div>`;
- h=h.replace(/(<button class="b r s" onclick="if\(confirm\('حذف العرض؟'\))/,m=>m);const i=h.indexOf('</div>',h.indexOf('<button class="b r s" onclick="if(confirm(\'حذف العرض؟\')'));h=h.slice(0,i+6)+cf+h.slice(i+6);
+ h=h.replace(/(<button class="b r s" onclick="if\(confirm\('حذف العرض؟'\))/,m=>m);const i=h.indexOf('</div>',h.indexOf('<button class="b r s" onclick="if(confirm(\'حذف العرض؟\')'));if(h.indexOf('الشخص المسؤول')<0)h=h.slice(0,i+6)+cf+h.slice(i+6);
  let n=-1;h=h.replace(/<td style="width:110px"><input value="([^"]*)"/g,(m)=>{n++;const it=r.items[n];const p=it&&q.p[it.id];return p&&p.flag?`<td style="width:110px" class="warn" title="${esc(p.flag)}"><input value="${esc(p.unit)}"`.replace(/value="[^"]*"$/,m.match(/value="[^"]*"/)[0])+'':m});
  const flags=r.items.map(it=>{const p=q.p[it.id];return p&&p.flag?'بند '+it.no+': '+p.flag:''}).filter(Boolean);
  if(flags.length)h=h.replace('<div class="scroll"><table',`<div class="note">راجع الأسعار الملونة: ${flags.map(esc).join(' | ')}</div><div class="scroll"><table`);return h};
@@ -1557,7 +1557,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611301310';
+const BUILD_ID='202611301331';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -3133,7 +3133,7 @@ function itemAddAlt(i){const r=R();const p=r.items[i];if(!p)return;if(p.alt)retu
 function itemDel(i){const r=R();const it=r.items[i];if(!it)return;if(!it.alt){const n=r.items.filter(x=>x.alt&&x.altOf===it.id).length;if(n&&!confirm('البند ده ليه '+n+' خيار بديل. هيتحذفوا معاه. تكمل؟'))return;r.items=r.items.filter(x=>x.id!==it.id&&!(x.alt&&x.altOf===it.id))}else r.items.splice(i,1);save();render()}
 const _tRfqZ5=tRfq;
 tRfq=function(){let h=_tRfqZ5();const r=R();
- h=h.replace(/<button class="b r s" onclick="R\(\)\.items\.splice\((\d+),1\);save\(\);render\(\)">حذف<\/button>/g,(m,i)=>{const it=r.items[+i]||{};return (it.alt?'<span class="tag t-pend" title="خيار بديل للبند '+esc(String(it.no).split('-')[0])+'">خيار '+esc(it.altL||'B')+'</span> ':'<button class="b o s" title="ضيف خيار بديل لنفس البند (مثلاً موتور كهرباء بدل بنزين) بسعره الخاص" onclick="itemAddAlt('+i+')">＋ خيار بديل</button> ')+'<button class="b r s" onclick="itemDel('+i+')">حذف</button>'});
+ h=h.replace(/<button class="b r s" onclick="R\(\)\.items\.splice\((\d+),1\);save\(\);render\(\)">حذف<\/button>/g,(m,i)=>{const it=r.items[+i]||{};return (it.alt?'<span class="tag t-pend" title="خيار بديل للبند '+esc(String(it.no).split('-')[0])+'">خيار '+esc(it.altL||'B')+'</span> ':'')+'<button class="b r s" onclick="itemDel('+i+')">حذف</button>'});
  return h};
 const _analyseZ5=analyse;
 analyse=function(r){if(!(r.items||[]).some(x=>x.alt))return _analyseZ5(r);
@@ -3148,6 +3148,108 @@ finTotals=function(r){const F=_finTotalsZ5(r);if(!(r.items||[]).some(x=>x.alt))r
 function altLines(r,F,cur,ar){const out=[];(r.items||[]).forEach((it,k)=>{if(!it.alt)return;const par=r.items.find(x=>x.id===it.altOf);const t=F.rows[k]?F.rows[k].tt:NaN;if(isNaN(t))return;
  out.push(ar?'خيار بديل '+it.no+(par?' (بدل البند '+par.no+')':'')+': الإجمالي '+f2(t)+' '+cur:'Alternative option '+it.no+(par?' (instead of item '+par.no+')':'')+': Total '+f2(t)+' '+cur)});
  if(out.length)out.unshift(ar?'الإجمالي أعلاه للبنود الأساسية فقط. الخيارات البديلة بأسعارها منفصلة (يُختار واحد من كل بند):':'The total above covers the main items only. Alternative options are priced separately (one option per item to be selected):');return out}
+
+/* ---- offline offer reader: mail-print junk, footers, several models/prices in one offer ---- */
+const _sanQZ6=sanQ;
+function mailClean(t){let L=String(t||'').split(/\r?\n/);
+ const isMail=/\bMail\s+-\s|^\s*(from|to)\s*:|<[^>\s]+@[^>\s]+>/im.test(t);
+ L=L.filter(l=>{const s=l.trim();
+  if(/^\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}(\s*[AP]M)?\b/i.test(s))return false;
+  if(/^(https?:\/\/|www\.)\S+(\s+\d{1,3}\s*\/\s*\d{1,3})?\s*$/i.test(s))return false;
+  if(/^\d{1,3}\s*\/\s*\d{1,3}$/.test(s))return false;
+  if(/^\[?\s*quoted text hidden\s*\]?$/i.test(s))return false;
+  if(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+[a-z]{3,9}\s+\d{1,2},?\s+\d{4}\s+at\s+\d/i.test(s))return false;
+  return true});
+ /* sign-off: in a printed e-mail everything after it is signature and footer */
+ if(isMail){const k=L.findIndex(l=>/^\s*(kind regards|best regards|regards|many thanks|thanks|yours (sincerely|faithfully)|sincerely)\b[ ,.!]*$/i.test(l));if(k>0)L=L.slice(0,k)}
+ /* confidentiality / registration footers: drop the whole paragraph */
+ const out=[];let skip=false;
+ for(const l of L){const s=l.trim();
+  if(!s){skip=false;out.push(l);continue}
+  if(/(confidential|intended (solely )?for the (named )?recipient|strictly forbidden|disclaimer|is registered in|registered office|vat (reg|no)|company (no|number|reg)|privacy policy|terms (and|&) conditions|please consider the environment)/i.test(s))skip=true;
+  if(!skip)out.push(l)}
+ return out.join('\n')}
+const MMZ6={};
+function mailMeta(raw){raw=String(raw||'');const m={};
+ raw.split(/\r?\n/).some(l=>{const x=l.match(/^\s*([A-Z][A-Za-z0-9&.,'’\- ]{2,70}?\b(?:Ltd|Limited|LLC|GmbH|S\.?r\.?l\.?|Inc\.?|Corp\.?|FZE|FZCO|Co\.)\.?)\s+(?:is|are)\s+(?:a\s+)?registered/);if(x){m.sup=x[1].trim();return true}return false});
+ const lm=raw.match(/lead\s*time[^.\n]{0,80}?(\d+)\s*(?:[–\-]|to)\s*(\d+)\s*(weeks?|days?|months?)/i);
+ if(lm){const a=+lm[1],b=+lm[2];m.lead=Math.min(a,b)+'-'+Math.max(a,b)+' '+lm[3].toLowerCase()}
+ return m}
+let LASTMZ6=null;
+const _pdfLayerZ6=pdfLayer;pdfLayer=async function(f){const t=await _pdfLayerZ6(f);const m=mailMeta(t);LASTMZ6=(m.sup||m.lead)?Object.assign(m,{ts:Date.now()}):null;return t};
+sanQ=function(t){const mc=mailClean(t);const out=_sanQZ6(mc);const m=mailMeta(t);if(m.sup||m.lead){const pv=(LASTMZ6&&Date.now()-LASTMZ6.ts<60000)?LASTMZ6:{};LASTMZ6={sup:m.sup||pv.sup,lead:m.lead||pv.lead,ts:Date.now()}}return out};
+/* priced lines: only amounts that carry a currency symbol/code, never a bare number */
+const CURZ6='(?:£|€|\\$|GBP|EUR|USD|EGP|AED|SAR|CNY|INR|TRY|CHF)';
+const AMTZ6='\\d{1,3}(?:[,.\\s]\\d{3})*(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?';
+function pricedLines(t){const out=[];String(t||'').split(/\r?\n/).forEach(raw=>{const l=raw.trim();if(!l)return;
+ let m=l.match(new RegExp('^(.*?)\\s*('+CURZ6+')\\s*('+AMTZ6+')\\s*(?:\\+\\s*vat|ex\\.?\\s*vat|each|per\\s+unit|\\/\\s*unit)?\\s*$','i'));let cur,amt,desc;
+ if(m){desc=m[1];cur=m[2];amt=m[3]}
+ else{m=l.match(new RegExp('^(.*?)\\s*('+AMTZ6+')\\s*('+CURZ6+')\\s*(?:\\+\\s*vat|each|per\\s+unit)?\\s*$','i'));if(m){desc=m[1];amt=m[2];cur=m[3]}}
+ if(!m)return;const v=parseNum(amt);if(!(v>0)||(!/[.,]/.test(amt)&&v<50))return;
+ desc=desc.replace(/[\s\-:–|,]+$/,'').trim();if(desc.length<4)return;
+ out.push({desc,v,cur:cur.toUpperCase().replace('£','GBP').replace('€','EUR').replace('$','USD'),line:l})});return out}
+const _pqZ6=parseQuoteText;
+parseQuoteText=function(text,items){const clean=_sanQZ6(mailClean(text));const res=_pqZ6(text,items);
+ const PL=pricedLines(clean);if(PL.length<2)return res;
+ const mains=(items||[]).filter(i=>!i.alt);if(!mains.length)return res;
+ const best=PL.map(pl=>{let b=null;mains.forEach(it=>{const s=sim(it.desc+' '+(it.en||''),pl.desc);if(!b||s>b.s)b={it,s}});return b});
+ const distinct=new Set(best.filter(b=>b&&b.s>=0.3).map(b=>b.it.id));
+ if(distinct.size>=2)return res; /* lines map to different request items: the normal reader handles that */
+ let parent=null;{const cnt={};best.forEach(b=>{if(b&&b.s>=0.3)cnt[b.it.id]=(cnt[b.it.id]||0)+1});const id=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];parent=mains.find(i=>i.id===id)||(mains.length===1?mains[0]:null)}
+ if(!parent)return res;
+ let pi=0,ps=-1;PL.forEach((pl,i)=>{const s=sim(parent.desc+' '+(parent.en||''),pl.desc);if(s>ps){ps=s;pi=i}});
+ const p={};let k=0;PL.forEach((pl,i)=>{const key=i===pi?parent.id:'alt:'+parent.id+'#'+(k++);p[key]={unit:String(pl.v),offered:pl.desc};if(i!==pi)p[key].flag='خيار بديل جديد هيتضاف للبند '+parent.no+' لما تعتمد'});
+ const priceSet=new Set(PL.map(x=>String(x.v)));
+ Object.keys(res.p||{}).forEach(id=>{if(id!==parent.id&&!priceSet.has(String(res.p[id].unit)))p[id]=res.p[id]});
+ return {p,ok:Object.keys(p).length,options:true}};
+/* supplier / lead / currency fixes */
+const _qmZ6=quoteMeta;
+quoteMeta=function(t){const m=_qmZ6(t);const raw=String(t||'');const mm=mailMeta(raw);if(!mm.sup&&!mm.lead&&LASTMZ6&&Date.now()-LASTMZ6.ts<30000)Object.assign(mm,{sup:LASTMZ6.sup,lead:LASTMZ6.lead});
+ if(mm.sup)m.supplier=mm.sup;else if(m.supplier)m.supplier=m.supplier.replace(/\s+(is|are)\s+.*$/i,'').trim();
+ if(mm.lead)m.lead=mm.lead;
+ else if(m.lead){const x=String(m.lead).match(/^(weeks?|days?|months?)\s*(\d+)\D+(\d+)$/i);if(x)m.lead=Math.min(+x[2],+x[3])+'-'+Math.max(+x[2],+x[3])+' '+x[1].toLowerCase()}
+ if(!m.currency){const c=/£/.test(raw)?'GBP':/€/.test(raw)?'EUR':/\$/.test(raw)?'USD':'';if(c)m.currency=c}
+ return m};
+/* review step: "new alternative option" rows */
+function altCreate(r,par){const L=altLetter(r,par);let last=r.items.indexOf(par);r.items.forEach((x,k)=>{if(x.alt&&x.altOf===par.id&&k>last)last=k});
+ const first=String(par.desc||'').split('\n');first[0]='Option '+L+' – '+first[0];
+ const it={id:uid(),no:String(par.no)+'-'+L,desc:first.join('\n'),qty:par.qty,unit:par.unit||'',alt:true,altOf:par.id,altL:L};r.items.splice(last+1,0,it);return it}
+const _revCardZ6=revCard;
+revCard=function(r){let h=_revCardZ6(r);const keys=Object.keys(REV.q.p);
+ const altOpts=(sel)=>r.items.filter(x=>!x.alt).map(it=>'<option value="alt:'+it.id+'"'+(sel&&sel.indexOf('alt:'+it.id+'#')===0?' selected':'')+'>＋ خيار بديل جديد لبند '+esc(String(it.no))+'</option>').join('');
+ keys.forEach((k,i)=>{h=h.replace(new RegExp('(<select id="rev_it_'+i+'">[\\s\\S]*?)(</select>)'),(m,a,b)=>a+altOpts(k)+b)});return h};
+const _revOkZ6=revOk;
+revOk=async function(n){const r=R();for(let i=0;i<n;i++){const sel=document.getElementById('rev_it_'+i);if(sel&&String(sel.value).indexOf('alt:')===0){const pe=document.getElementById('rev_pr_'+i);if(pe&&!pe.value.trim()){sel.value='';continue}const par=r.items.find(x=>x.id===sel.value.slice(4));if(par){const it=altCreate(r,par);const o=document.createElement('option');o.value=it.id;sel.appendChild(o);sel.value=it.id}}}
+ return _revOkZ6(n)};
+
+/* ---- options live inside the supplier offer; the customer RFQ list stays as the customer sent it ---- */
+const _tRfqZ6=tRfq;
+tRfq=function(){let h=_tRfqZ6();const r=R();const na=(r.items||[]).filter(x=>x.alt).length;if(!na)return h;
+ h=h.replace(/<tr(?:(?!<\/tr>)[\s\S])*?>خيار [A-Z]<\/span>(?:(?!<\/tr>)[\s\S])*?<\/tr>/g,'');
+ h=h.replace(/(جدول البنود \()(\d+)(\))/,(m,a,n,b)=>a+Math.max(0,+n-na)+b);return h};
+function qAddOpt(id){const r=R();const par=r.items.find(x=>x.id===id);if(!par||par.alt)return;altCreate(r,par);save();render()}
+function qDelOpt(id){const r=R();const it=r.items.find(x=>x.id===id);if(!it||!it.alt)return;if(!confirm('تحذف الخيار '+it.no+' وأسعاره من كل العروض؟'))return;r.items=r.items.filter(x=>x.id!==id);r.quotes.forEach(q=>{if(q.p)delete q.p[id]});save();render()}
+const _tQuotesZ6=tQuotes;
+tQuotes=function(){let h=_tQuotesZ6();const r=R();
+ h=h.replace(/(onclick="offCopy\((\d+),'([^']+)'\)">انسخ اسم البند<\/button>)/g,(m,g,qi,id)=>{const it=r.items.find(x=>x.id===id);if(!it)return g;
+  return g+(it.alt?' <button class="b r s" style="margin-top:3px" onclick="qDelOpt(\''+id+'\')">احذف الخيار</button>':' <button class="b o s" style="margin-top:3px" title="المورد عارض موديلين لنفس البند: ضيف سطر تاني ليه وصفه وسعره" onclick="qAddOpt(\''+id+'\')">＋ خيار تاني للبند ده</button>')});
+ return h};
+function revSync(){const n=Object.keys(REV.q.p).length;const old=Object.keys(REV.q.p);const np={};
+ for(let i=0;i<n;i++){const sel=document.getElementById('rev_it_'+i);if(!sel)continue;const src=REV.q.p[old[i]]||{};let key=sel.value||('~del'+i);if(String(key).indexOf('alt:')===0&&String(old[i]).indexOf(key+'#')===0)key=old[i];else if(String(key).indexOf('alt:')===0)key=key+'#'+(i+1000);while(np[key])key+='~';
+  const pr=document.getElementById('rev_pr_'+i),of=document.getElementById('rev_off_'+i);np[key]={unit:pr?pr.value.trim():src.unit,offered:of?of.value.trim():src.offered};if(src.flag)np[key].flag=src.flag}
+ REV.q.p=np}
+function revAddOpt(i){const r=R();revSync();const keys=Object.keys(REV.q.p);let k=keys[i]||'';let pid=k.indexOf('alt:')===0?k.slice(4).split('#')[0]:k;const it=r.items.find(x=>x.id===pid);if(it&&it.alt)pid=it.altOf;
+ if(!r.items.find(x=>x.id===pid))return alert('اختار البند الأول من القايمة.');
+ REV.q.p['alt:'+pid+'#'+Date.now()%100000]={unit:'',offered:'',flag:'خيار تاني جديد - اكتب سعره ووصفه'};render()}
+const _revCardZ6b=revCard;
+revCard=function(r){let h=_revCardZ6b(r);const n=Object.keys(REV.q.p).length;
+ for(let i=0;i<n;i++){h=h.replace(new RegExp('(<textarea id="rev_off_'+i+'"[^>]*>[\\s\\S]*?</textarea>)'),'$1<br><button class="b o s" style="margin-top:3px" onclick="revAddOpt('+i+')">＋ خيار تاني للبند ده</button>')}return h};
+
+const _revWarnZ6=revWarn;
+revWarn=function(q,r){try{const L=LASTMZ6;if(L&&Date.now()-L.ts<120000){if(L.sup&&(!q.supplier||/[_]|\.(pdf|png|jpe?g)$/i.test(q.supplier)||/^[\w\-. ]{25,}$/.test(q.supplier)&&q.supplier.indexOf(' ')<0))q.supplier=L.sup;if(L.lead&&!q.lead)q.lead=L.lead}}catch(e){}return _revWarnZ6(q,r)};
+/* uncertain prices are left blank (never guessed): the suggestion stays in the note until the engineer types it */
+const _pqZ6b=parseQuoteText;
+parseQuoteText=function(text,items){const res=_pqZ6b(text,items);Object.keys(res.p||{}).forEach(id=>{const e=res.p[id];if(e&&e.unit&&/مش متأكد/.test(e.flag||'')){e.flag='السعر مش واضح من العرض (الرقم المقترح '+e.unit+') - اتساب فاضي، اكتبه بعد ما تراجع الأصل';e.unit=''}});return res};
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
