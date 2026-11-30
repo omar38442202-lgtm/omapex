@@ -1557,7 +1557,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202611291916';
+const BUILD_ID='202611301218';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2507,13 +2507,13 @@ function revCard(r){const q=REV.q;const rows=Object.keys(q.p).map(id=>{const it=
  ${REV.warn?`<div style="background:#c62828;color:#fff;padding:8px 10px;border-radius:8px;margin-bottom:8px"><b>${esc(REV.warn)}</b></div>`:''}
  <div class="row"><label style="width:220px">المورد<input dir="auto" id="revsup" value="${esc(q.supplier)}"></label><label style="width:90px">العملة<input id="revcur" value="${esc(q.currency)}"></label><label style="width:110px">Incoterm<input id="revinc" value="${esc(q.incoterm||'')}"></label><label style="width:110px">التسليم<input id="revlead" value="${esc(q.lead||'')}"></label><label style="width:110px">الصلاحية<input id="revval" value="${esc(q.validity||'')}"></label><label style="width:110px">الضمان<input id="revwar" value="${esc(q.warranty||'')}"></label><label style="width:170px">وصل عن طريق<select id="revvia">${myCos().map(c=>`<option value="${esc(c.id)}" ${(q.via||viaDefault(r))===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label></div>
  <div class="scroll"><table><tr><th>يقبل على بند</th><th>سعر الوحدة</th><th>اللي اتقري من العرض</th><th>ملاحظة</th></tr>
- ${rows.map((rw,i)=>`<tr${rw.flag?' class="warn"':''}><td><select id="rev_it_${i}">${opts(rw.id)}</select></td><td style="width:100px"><input id="rev_pr_${i}" value="${esc(rw.unit)}"></td><td style="font-size:12px;max-width:320px">${esc(rw.offered.slice(0,180))}</td><td class="muted" style="font-size:11px">${esc(rw.flag)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">مفيش سطور اتقرت.</td></tr>'}</table></div>
+ ${rows.map((rw,i)=>`<tr${rw.flag?' class="warn"':''}><td><select id="rev_it_${i}">${opts(rw.id)}</select></td><td style="width:100px"><input id="rev_pr_${i}" value="${esc(rw.unit)}"></td><td style="min-width:260px"><textarea id="rev_off_${i}" dir="auto" rows="3" style="width:100%;font-size:12px" placeholder="وصف اللي بيعرضه المورد (تقدر تعدله)">${esc(rw.offered)}</textarea></td><td class="muted" style="font-size:11px">${esc(rw.flag)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">مفيش سطور اتقرت.</td></tr>'}</table></div>
  <div class="row" style="margin-top:8px"><button class="b g" onclick="revOk(${rows.length})">اعتمد وأضف العرض</button><button class="b r" onclick="REV=null;render()">إلغي العرض ده</button></div></div>`}
 async function revOk(n){const r=R();const q=REV.q;const f=REV.file;
  q.supplier=document.getElementById('revsup').value.trim()||q.supplier;q.currency=(document.getElementById('revcur').value.trim()||'EUR').toUpperCase();q.incoterm=document.getElementById('revinc').value.trim();q.lead=document.getElementById('revlead').value.trim();q.validity=document.getElementById('revval').value.trim();q.warranty=document.getElementById('revwar').value.trim();
  const np={};let ok=0;
  for(let i=0;i<n;i++){const it=document.getElementById('rev_it_'+i).value;const pr=document.getElementById('rev_pr_'+i).value.trim();if(!it)continue;const src=Object.values(REV.q.p)[i];
-  np[it]=np[it]||{};np[it].unit=pr;if(src&&src.offered)np[it].offered=src.offered;if(src&&src.flag)np[it].flag=src.flag;ok++}
+  np[it]=np[it]||{};np[it].unit=pr;const _eo=document.getElementById('rev_off_'+i);const _ov=_eo?_eo.value.trim():((src&&src.offered)||'');if(_ov)np[it].offered=_ov;if(src&&src.flag)np[it].flag=src.flag;ok++}
  q.p=np;q.via=(document.getElementById('revvia')||{}).value||q.via||viaDefault(r);REV=null;
  try{if(f)await attach(q,f)}catch(e){}
  r.quotes.push(q);cleanItems(r);save();render();
@@ -3085,6 +3085,42 @@ synSignIn=async function(interactive){
  });
 };
 })();
+
+/* ===== v5z3: clearer AI errors (invalid key / permission / quota / model / blocked network / timeout) ===== */
+(function(){
+const _co=callOne;
+async function probe(url){try{const c=new AbortController();const t=setTimeout(()=>c.abort(),6000);await fetch(url,{mode:'no-cors',cache:'no-store',signal:c.signal});clearTimeout(t);return true}catch(e){return false}}
+const HOST={gemini:'https://generativelanguage.googleapis.com/',openai:'https://api.openai.com/',claude:'https://api.anthropic.com/'};
+function classify(p,msg){
+ const nm=PNAME[p]||p;
+ if(/timeout/i.test(msg))return null;
+ if(/\b400\b/.test(msg)&&/api key not valid|API_KEY_INVALID|invalid api key|api key.*invalid/i.test(msg))return '❌ المفتاح غلط أو ناقص ('+nm+'): انسخه تاني كامل من لوحة المزود من غير مسافات.';
+ if(/\b(401)\b|invalid x-api-key|incorrect api key|authentication/i.test(msg))return '❌ المفتاح مرفوض ('+nm+'): غلط أو اتلغى. '+msg;
+ if(/\b403\b|permission|PERMISSION_DENIED|has not been used|disabled|SERVICE_DISABLED/i.test(msg))return '⛔ المفتاح مالوش صلاحية ('+nm+'): ممكن الـAPI مش مفعّلة على المشروع أو المفتاح مقيّد بموقع/تطبيق تاني. '+msg;
+ if(/FAILED_PRECONDITION|location is not supported|not available in your country/i.test(msg))return '🌍 المزود مش متاح في بلدك/شبكتك ('+nm+'). جرّب VPN أو مفتاح من مزود تاني. '+msg;
+ if(/\b429\b|quota|rate.?limit|exhaust/i.test(msg))return '⏳ الحصة المجانية خلصت أو طلبات كتير ('+nm+'): استنى شوية أو استخدم مفتاح تاني. '+msg;
+ if(/\b404\b|not found|NOT_FOUND/i.test(msg))return '🔎 الموديل مش موجود عند المزود ('+nm+'): غيّر الموديل من الإعدادات. '+msg;
+ return null}
+callOne=async function(k,a){
+ try{return await _co(k,a)}
+ catch(e){
+  const msg=String(e&&e.message||e);const p=k.provider;
+  if(e&&e.net){const ok=await probe(HOST[p]);throw new Error('🚫 الطلب ما وصلش لـ'+(PNAME[p]||p)+(ok?'':' والشبكة مش بتوصّل للموقع ده')+': ممكن إضافة حظر إعلانات/خصوصية أو VPN أو فايروول أو الشبكة بتحجب '+HOST[p].replace('https://','').replace('/','')+'. جرّب تبويب خفي من غير إضافات أو شبكة تانية.')}
+  if(/timeout/i.test(msg)){
+   const ok=await probe(HOST[p]);
+   throw new Error(ok?'⌛ '+(PNAME[p]||p)+' واصل بس مردش في الوقت: جرّب تاني بعد شوية أو موديل تاني. ('+msg+')':'🚫 '+(PNAME[p]||p)+' مش بيرد: الاتصال بـ'+HOST[p].replace('https://','').replace('/','')+' متعلّق أو متحجب من جهازك/شبكتك (إضافة حظر، VPN، فايروول، أو الـISP). جرّب تبويب خفي من غير إضافات أو شبكة تانية. ('+msg+')')}
+  const c=classify(p,msg);if(c){const er=new Error(c);er.status=e&&e.status;throw er}
+  throw e}};
+})();
+
+/* ===== v5z4: copy request item name into the supplier-offer description (manual entry) ===== */
+function offCopy(qi,id){const r=R();const it=r.items.find(x=>x.id===id);if(!it)return;const q=r.quotes[qi];(q.p[id]=q.p[id]||{}).offered=String(it.desc||'').split('\n')[0].trim();save();render()}
+function offCopyAll(qi){const r=R();const q=r.quotes[qi];let n=0;r.items.forEach(it=>{const p=(q.p[it.id]=q.p[it.id]||{});if(!(p.offered||'').trim()){p.offered=String(it.desc||'').split('\n')[0].trim();n++}});save();render();toast(n?'اتنسخ اسم '+n+' بند. عدّل اللي مختلف.':'كل الخانات فيها وصف');setTimeout(()=>toast(''),3000)}
+const _tQuotesZ4=tQuotes;
+tQuotes=function(){let h=_tQuotesZ4();
+ h=h.replace(/(<textarea oninput="setP\((\d+),'([^']+)','offered',this\.value\)">[^<]*<\/textarea>)/g,(m,g,qi,id)=>g+'<br><button class="b o s" style="margin-top:3px" title="انسخ اسم/وصف البند من الطلب" onclick="offCopy('+qi+',\''+id+'\')">انسخ اسم البند</button>');
+ h=h.replace(/(<th>اللي بيعرضه \(موديل\/مواصفات\)<\/th>)/g,'$1');
+ return h};
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
