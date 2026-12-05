@@ -1114,6 +1114,7 @@ render=function(){ensureS();themeApply();
  document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="S.tab='${t[0]}';save();render()">${t[1]}</button>`).join('');
  const m=document.getElementById('main');const sf=S.tab==='sf';document.getElementById('sfhost').style.display=sf?'block':'none';
  if(sf){m.innerHTML=sfExtractor();mountSF();return}
+ if(S.tab==='inq'){m.innerHTML=tInq();return}
  const noR=['dash','set','lists','tpl','auth'];
  if(S.tab==='ord'){m.innerHTML=tOrd();return}if(S.tab==='rep'){m.innerHTML=tRep();return}if(S.tab==='ship'){m.innerHTML=tShip();return}
  if(S.tab==='dash'){m.innerHTML=tDash();return}
@@ -1364,12 +1365,12 @@ function lsRefresh(){const t=document.getElementById('lstb');if(!t)return;const 
 
 /* ================= v5i: order lifecycle (status, cheques, purchase invoices, shipping/waybills, timeline) + role accounts (UI-only) ================= */
 const ROLE_NAME={admin:'مدير',accountant:'محاسب',purchasing:'مشتريات',sales:'مبيعات',rep:'مندوب مشتريات',user:'مستخدم (كل الشاشات)'};
-const ALLTABS=[['dash','لوحة المتابعة'],['rfq','طلبات التسعير'],['clients','العملاء'],['ord','حالة الطلب والتنفيذ'],['quotes','عروض الموردين'],['cmp','المقارنة والترشيح'],['tech','العرض الفني'],['fin','العرض المالي'],['auth','التفويضات'],['rep','مهمة المندوب'],['ship','شركات الشحن'],['lists','العملاء والموردين'],['lsup','موردين محليين (مصر)'],['tpl','قوالب الشركات'],['sf','قاعدة الموردين (إيميلات)'],['set','الإعدادات']];
+const ALLTABS=[['dash','لوحة المتابعة'],['inq','الاستفسارات'],['rfq','طلبات التسعير'],['clients','العملاء'],['ord','حالة الطلب والتنفيذ'],['quotes','عروض الموردين'],['cmp','المقارنة والترشيح'],['tech','العرض الفني'],['fin','العرض المالي'],['auth','التفويضات'],['rep','مهمة المندوب'],['ship','شركات الشحن'],['lists','العملاء والموردين'],['lsup','موردين محليين (مصر)'],['tpl','قوالب الشركات'],['sf','قاعدة الموردين (إيميلات)'],['set','الإعدادات']];
 const SECS=[['chq','الشيكات'],['inv','فواتير الشراء'],['ship','الشحن والبوليصة']];
 const ROLE_DEF={
  accountant:{tabs:['dash','ord','fin','lists'],sec:['chq','inv'],hideCust:false,buy:false},
- purchasing:{tabs:['dash','rfq','ord'],sec:[],hideCust:true,buy:false},
- sales:{tabs:['dash','rfq','clients','ord','tech','fin','auth','lists'],sec:['ship'],hideCust:false,buy:false},
+ purchasing:{tabs:['dash','inq','rfq','ord'],sec:[],hideCust:true,buy:false},
+ sales:{tabs:['dash','inq','rfq','clients','ord','tech','fin','auth','lists'],sec:['ship'],hideCust:false,buy:false},
  rep:{tabs:['rep','ord','ship','lsup'],sec:['inv','ship'],hideCust:true,buy:false}};
 const ROLE_WARN='⚠ الصلاحيات دي بتخفي الشاشات والبيانات من الواجهة بس، مش حماية حقيقية: كل المستخدمين بيفتحوا نفس المخزن المشفّر بنفس المفتاح، وأي حد معاه الجهاز أو ملف البيانات ومعرفة تقنية (أو بيفتح أدوات المتصفح) يقدر يشوف كل حاجة. استخدمها لتنظيم الشغل، مش لإخفاء حاجة سرية فعلاً. الحماية الحقيقية محتاجة سيرفر.';
 /* ---- editable lists (admin): statuses, shipment states, supplier categories, currencies ---- */
@@ -1574,7 +1575,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612021410';
+const BUILD_ID='202612051545';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -3270,6 +3271,114 @@ parseQuoteText=function(text,items){const res=_pqZ6b(text,items);Object.keys(res
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
+/* ================= v6: قسم الاستفسارات (inquiries register) ================= */
+const INQ_ST=[
+ {n:'جديد',c:'#b8860b'},
+ {n:'تحت التنفيذ',c:'#c07a00'},
+ {n:'مستني مورد',c:'#1f4e79'},
+ {n:'مستني عميل',c:'#1f4e79'},
+ {n:'اتسعّر',c:'#2e7d32'},
+ {n:'مقفول',c:'#777'},
+ {n:'ملغي',c:'#999'}];
+const INQ_SEED={id:'inq-1894-20252026',no:'1894/2025-2026',date:'17-8-2026',due:'12-9-2026',orderNo:'1894',
+ customer:'Egyptalum (Procurement Sector)',subject:'PLAT FORM',
+ details:'2 Radicon PBL geared motors, 2 pcs each:\n1) K043250 - 0.55 kW, ratio 49.35, output 28.8 rpm, SF 2.51, hollow bore 35 mm, mounting 1, foot, B5 80 frame, no brake.\n2) K053250 - 1.5 kW, ratio 49.78, output 29 rpm, SF 1.36, SPECIAL hollow bore 45 mm, mounting 1, foot, B5 90 frame, with brake.\nالمطلوب: سعر FOB و CIF إسكندرية، ضمان ابتدائي 2%، وصلاحية العرض.',
+ action:'عرض Westin Drives بتاريخ 23-9-2026 (مش مغطي الـ45 مم على K053250). اتجهز باكدج طلب تسعير لـ21 مورد بتاريخ 5-12-2026 - لسه ما اتبعتش.',
+ owner:'Omar',status:'مستني مورد',nextAction:'إرسال طلب التسعير للموردين واستلام العروض',nextDate:'10-12-2026',lastUpd:'5-12-2026',rfqId:null};
+function inqClosed(q){return !!(q&&(q.status==='مقفول'||q.status==='ملغي'))}
+function inqDays(q){const d=pDate(q&&q.due);return d?daysTo(d):null}
+function inqList(){return (S&&Array.isArray(S.inq))?S.inq:[]}
+function inqFind(id){return inqList().find(x=>x.id===id)}
+function inqOpenL(){return inqList().filter(q=>!inqClosed(q))}
+function inqOverdue(){return inqOpenL().filter(q=>{const d=inqDays(q);return d!=null&&d<0})}
+function inqSoon(){return inqOpenL().filter(q=>{const d=inqDays(q);return d!=null&&d>=0&&d<=3})}
+function inqRank(q){const d=inqDays(q);return (inqClosed(q)?1e6:0)+(d==null?5e5:d)}
+function inqSorted(){return inqList().slice().sort((a,b)=>inqRank(a)-inqRank(b))}
+function inqEnsure(){if(!S)return;if(!Array.isArray(S.inq))S.inq=[];
+ if(!S.inqSeeded){S.inqSeeded=1;if(!S.inq.length)S.inq.push(Object.assign({},INQ_SEED));try{save()}catch(e){}}}
+function inqSet(id,k,v){const q=inqFind(id);if(!q)return;q[k]=v;if(k!=='lastUpd')q.lastUpd=todayStr();try{save()}catch(e){}try{inqRefresh()}catch(e){}}
+function inqTag(n){const o=INQ_ST.find(x=>x.n===n)||{c:'#777'};return '<span class="tag" style="background:'+o.c+'">'+esc(n||'بدون حالة')+'</span>'}
+function inqLeft(q){if(inqClosed(q))return '';const d=inqDays(q);if(d==null)return '';return d<0?'عدّى بـ '+(-d)+' يوم':d===0?'النهاردة':'فاضل '+d+' يوم'}
+function inqAlert(){inqEnsure();const o=inqOverdue(),s=inqSoon();if(!o.length&&!s.length)return '';
+ const line=(q,extra)=>'<div style="margin:4px 0">• <b>'+esc(q.no||'بدون رقم')+'</b> - '+esc(q.customer||'')+(q.subject?' / '+esc(q.subject):'')+' - '+extra+(q.nextAction?' - الجاي: '+esc(q.nextAction):'')+'</div>';
+ if(o.length)return '<div style="background:#c62828;color:#fff;padding:12px 14px;border-radius:8px;margin-bottom:12px;font-size:14px"><b>⚠ '+o.length+' استفسار عدّى ميعاد الرد ومفيش رد:</b>'+o.map(q=>line(q,'الرد كان مستحق '+esc(q.due)+' (عدّى '+(-inqDays(q))+' يوم)')).join('')+(S.tab==='inq'?'':'<button class="b s" style="background:#fff;color:#c62828;margin-top:6px" onclick="S.tab=\'inq\';save();render()">افتح الاستفسارات</button></div>');
+ return '<div style="background:#fff3cd;border:1px solid #e6cf7a;color:#3d3000;padding:12px 14px;border-radius:8px;margin-bottom:12px;font-size:14px"><b>⏰ '+s.length+' استفسار الرد عليه مستحق خلال 3 أيام:</b>'+s.map(q=>line(q,'مستحق '+esc(q.due))).join('')+(S.tab==='inq'?'':'<button class="b s" style="margin-top:6px" onclick="S.tab=\'inq\';save();render()">افتح الاستفسارات</button></div>');
+}
+function inqKpis(){const list=inqList();const o=inqOverdue().length,s=inqSoon().length,open=inqOpenL().length,conv=list.filter(q=>q.rfqId&&S.rfqs.some(r=>r.id===q.rfqId)).length;
+ const box=(n,t,c)=>'<div class="dbox" style="flex:1;min-width:120px;background:#fff;border-radius:8px;padding:10px;border-top:4px solid '+c+';box-shadow:0 1px 3px #0002;text-align:center"><div style="font-size:26px;font-weight:bold;color:'+dkc(c)+'">'+n+'</div><div class="muted">'+t+'</div></div>';
+ return box(list.length,'كل الاستفسارات','#1f4e79')+box(open,'مفتوحة','#2e7d32')+box(o,'عدّى ميعادها','#c62828')+box(s,'مستحقة خلال 3 أيام','#e07b00')+box(conv,'اتحوّلت لطلب تسعير','#6a1b9a')}
+function inqRowsHtml(){const list=inqSorted();
+ return list.map(q=>{
+  const d=inqDays(q);const cls=inqClosed(q)?'':(d==null?'':(d<0?'bad':(d<=3?'warn':'')));
+  const rf=q.rfqId&&S.rfqs.find(r=>r.id===q.rfqId);
+  return '<tr class="'+cls+'"><td><b>'+esc(q.no||'بدون رقم')+'</b>'+(rf?'<div class="muted">طلب تسعير ✓</div>':'')+'</td>'
+  +'<td>'+esc(q.date||'')+'</td><td>'+esc(q.due||'')+'<div class="muted">'+inqLeft(q)+'</div></td>'
+  +'<td>'+esc(q.orderNo||'')+'</td><td>'+esc(q.customer||'')+'</td><td>'+esc(q.subject||'')+'</td>'
+  +'<td>'+inqTag(q.status)+'</td>'
+  +'<td class="muted" style="font-size:12px;max-width:260px">'+esc(String(q.action||'').slice(0,160))+(String(q.action||'').length>160?'…':'')+'</td>'
+  +'<td>'+esc(q.nextAction||'')+'<div class="muted">'+esc(q.nextDate||'')+'</div></td>'
+  +'<td>'+esc(q.owner||'')+'</td><td>'+esc(q.lastUpd||'')+'</td>'
+  +'<td style="white-space:nowrap"><button class="b s" onclick="inqOpen(\''+q.id+'\')">فتح</button> <button class="b s '+(rf?'o':'g')+'" onclick="inqToRfq(\''+q.id+'\')">'+(rf?'طلب التسعير':'اعمل طلب تسعير')+'</button></td></tr>'}).join('')
+  ||'<tr><td colspan="12" class="muted">مفيش استفسارات. اضغط "+ استفسار جديد".</td></tr>'}
+function inqRefresh(){try{
+ const r=document.getElementById('inqRows');if(r)r.innerHTML=inqRowsHtml();
+ const k=document.getElementById('inqKpis');if(k)k.innerHTML=inqKpis();
+ const a=document.getElementById('inqAlertHost');if(a)a.innerHTML=inqAlert();
+ const t=document.getElementById('inqTitle');if(t){const q=inqFind(S.inqCur);if(q)t.textContent='استفسار: '+(q.no||'جديد')}
+ inqBadge()}catch(e){}}
+function inqNew(){inqEnsure();const r=R();
+ const q={id:uid(),no:'',date:todayStr(),due:'',orderNo:'',customer:(r&&r.client)||'',subject:'',details:'',action:'',owner:(ME&&ME.name)||'',status:'جديد',nextAction:'',nextDate:'',lastUpd:todayStr(),rfqId:null};
+ S.inq.push(q);S.inqCur=q.id;S.tab='inq';save();render()}
+function inqOpen(id){S.inqCur=id;save();render()}
+function inqDel(id){const q=inqFind(id);if(!q)return;if(!confirm('حذف الاستفسار '+(q.no||'')+'؟'))return;
+ S.inq=S.inq.filter(x=>x.id!==id);if(S.inqCur===id)S.inqCur=null;save();render()}
+function inqToRfq(id){const q=inqFind(id);if(!q)return;
+ const ex=q.rfqId&&S.rfqs.find(r=>r.id===q.rfqId);if(ex){S.cur=ex.id;S.tab='rfq';save();render();return}
+ const r={id:uid(),no:q.no||'',client:q.customer||'',clientShort:'',date:todayStr(),subject:q.subject||'',deadline:q.due||'',items:[],quotes:[],tech:{prices:null,validity:null,payment:null,delivery:null,signer:null},inqId:q.id};
+ if(q.details&&String(q.details).trim())r.items.push({id:uid(),no:'1',desc:String(q.details).trim(),qty:'',unit:''});
+ S.rfqs.push(r);q.rfqId=r.id;q.lastUpd=todayStr();
+ if(q.status==='جديد')q.status='تحت التنفيذ';
+ q.action=(q.action?String(q.action).replace(/\s+$/,'')+'\n':'')+'اتحوّل لطلب تسعير بتاريخ '+todayStr();
+ S.cur=r.id;S.tab='rfq';save();render();
+ try{toast('اتعمل طلب تسعير من الاستفسار '+(q.no||''))}catch(e){}}
+function inqCard(){const q=inqFind(S.inqCur);if(!q)return '';
+ const inp=(k,lab,w,ph)=>'<label style="width:'+w+'">'+lab+'<input dir="auto" value="'+esc(q[k]||'')+'" placeholder="'+(ph||'')+'" oninput="inqSet(\''+q.id+'\',\''+k+'\',this.value)"></label>';
+ const ta=(k,lab)=>'<label style="width:100%">'+lab+'<textarea dir="auto" style="min-height:'+(k==='details'?130:95)+'px" oninput="inqSet(\''+q.id+'\',\''+k+'\',this.value)">'+esc(q[k]||'')+'</textarea></label>';
+ const rf=q.rfqId&&S.rfqs.find(r=>r.id===q.rfqId);
+ return '<div class="card" style="border:2px solid #1f4e79"><h2 id="inqTitle">استفسار: '+esc(q.no||'جديد')+'</h2>'
+ +'<div class="row">'+inp('no','رقم الاستفسار','170px','1894/2025-2026')+inp('date','تاريخ الاستلام','130px','17-8-2026')+inp('due','الرد مستحق','130px','12-9-2026')+inp('orderNo','رقم الطلب / الأوردر','140px','1894')+inp('customer','العميل','260px','Egyptalum (Procurement Sector)')+inp('subject','الموضوع','200px','PLAT FORM')+'</div>'
+ +'<div class="row" style="margin-top:8px"><label style="width:170px">الحالة<select onchange="inqSet(\''+q.id+'\',\'status\',this.value)">'+INQ_ST.map(s=>'<option '+(q.status===s.n?'selected':'')+'>'+s.n+'</option>').join('')+'</select></label>'+inp('owner','المسؤول','150px','')+inp('lastUpd','آخر تحديث','130px','')+'</div>'
+ +'<div class="row" style="margin-top:8px">'+ta('details','الاستفسار نفسه (المطلوب إيه بالظبط)')+'</div>'
+ +'<div class="row" style="margin-top:8px">'+ta('action','الإجراء اللي اتعمل')+'</div>'
+ +'<div class="row" style="margin-top:8px">'+inp('nextAction','الإجراء الجاي','360px','')+inp('nextDate','تاريخه','130px','')+'</div>'
+ +'<div class="row" style="margin-top:10px"><button class="b g" onclick="inqToRfq(\''+q.id+'\')">'+(rf?'افتح طلب التسعير':'اعمل طلب تسعير من الاستفسار')+'</button><button class="b o" onclick="S.inqCur=null;save();render()">إغلاق</button><button class="b r" onclick="inqDel(\''+q.id+'\')">حذف الاستفسار</button></div>'
+ +'<p class="muted">كل خانة بتتحفظ لوحدها أول ما تكتب فيها. '+(rf?'الاستفسار ده مربوط بطلب تسعير رقم '+esc(rf.no||'بدون رقم')+' - التعديل هنا مش بيروح للطلب.':'لسه مفيش طلب تسعير مربوط بالاستفسار ده.')+'</p></div>';
+}
+function tInq(){inqEnsure();const list=inqSorted();
+ return (S.inqCur?inqCard():'')+'<div id="inqAlertHost">'+inqAlert()+'</div>'
+ +'<div class="row" id="inqKpis" style="margin-bottom:12px">'+inqKpis()+'</div>'
+ +'<div class="card"><h2>الاستفسارات ('+list.length+')</h2>'
+ +'<div class="note">الاستفسار أول خطوة: بيوصلك استفسار على طلب، بتسجله هنا، ولو محتاج تسعير بتدوس "اعمل طلب تسعير" فيتحول لطلب تسعير ويبقى مربوط بالاستفسار. الترتيب: اللي عدّى ميعاده الأول، وبعده الأقرب ميعاد.</div>'
+ +'<div class="row" style="margin-bottom:8px"><button class="b g" onclick="inqNew()">+ استفسار جديد</button></div>'
+ +'<div class="scroll"><table><tr><th>رقم الاستفسار</th><th>الاستلام</th><th>الرد مستحق</th><th>رقم الطلب</th><th>العميل</th><th>الموضوع</th><th>الحالة</th><th>الإجراء اللي اتعمل</th><th>الإجراء الجاي</th><th>المسؤول</th><th>آخر تحديث</th><th></th></tr><tbody id="inqRows">'+inqRowsHtml()+'</tbody></table></div>'
+ +'<p class="muted">الأحمر: عدّى ميعاد الرد. الأصفر: فاضل 3 أيام أو أقل.</p></div>';
+}
+/* tab wiring */
+if(!ALLTABS.some(t=>t[0]==='inq'))ALLTABS.splice(1,0,['inq','الاستفسارات']);
+const _roleEnsureI=roleEnsure;
+roleEnsure=function(){_roleEnsureI();
+ try{['sales','purchasing'].forEach(k=>{const c=S.roleCfg&&S.roleCfg[k];if(c&&Array.isArray(c.tabs)&&!c.tabs.includes('inq'))c.tabs.splice(1,0,'inq')})}catch(e){}};
+const _tDashI=tDash;
+tDash=function(){try{inqEnsure()}catch(e){}return inqAlert()+_tDashI()};
+const _tRfqI=tRfq;
+tRfq=function(){let h=_tRfqI();try{const r=R();const q=r&&r.inqId?inqFind(r.inqId):null;
+ if(q)h='<div class="note">الطلب ده جاي من استفسار <b>'+esc(q.no||'بدون رقم')+'</b> - '+esc(q.customer||'')+(q.subject?' / '+esc(q.subject):'')+' <button class="b s" onclick="S.tab=\'inq\';S.inqCur=\''+q.id+'\';save();render()">افتح الاستفسار</button></div>'+h}catch(e){}return h};
+const _renderI=render;
+render=function(){_renderI();try{inqBadge()}catch(e){}};
+function inqBadge(){const n=inqOverdue().length;if(!n)return;const b=document.querySelector('#nav button[onclick*="inq"]');if(!b||b.querySelector('.inqb'))return;
+ const sp=document.createElement('span');sp.className='inqb';sp.style.cssText='background:#c62828;color:#fff;border-radius:9px;padding:0 6px;margin-inline-start:5px;font-size:11px;display:inline-block';sp.textContent=n;b.appendChild(sp)}
+try{const _navO=navOrder;navOrder=function(){const o=_navO();if(!o.includes('inq')){const i=o.indexOf('dash');o.splice(i<0?0:i+1,0,'inq')}return o}}catch(e){}
+
 document.addEventListener('DOMContentLoaded',()=>{});
 </script>
 <datalist id="curs"><option>EUR</option><option>USD</option><option>EGP</option><option>GBP</option><option>CNY</option><option>INR</option><option>TRY</option><option>AED</option><option>SAR</option></datalist>
