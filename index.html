@@ -1575,7 +1575,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612051545';
+const BUILD_ID='202612071030';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -3280,11 +3280,11 @@ const INQ_ST=[
  {n:'اتسعّر',c:'#2e7d32'},
  {n:'مقفول',c:'#777'},
  {n:'ملغي',c:'#999'}];
-const INQ_SEED={id:'inq-1894-20252026',no:'1894/2025-2026',date:'17-8-2026',due:'12-9-2026',orderNo:'1894',
- customer:'Egyptalum (Procurement Sector)',subject:'PLAT FORM',
- details:'2 Radicon PBL geared motors, 2 pcs each:\n1) K043250 - 0.55 kW, ratio 49.35, output 28.8 rpm, SF 2.51, hollow bore 35 mm, mounting 1, foot, B5 80 frame, no brake.\n2) K053250 - 1.5 kW, ratio 49.78, output 29 rpm, SF 1.36, SPECIAL hollow bore 45 mm, mounting 1, foot, B5 90 frame, with brake.\nالمطلوب: سعر FOB و CIF إسكندرية، ضمان ابتدائي 2%، وصلاحية العرض.',
- action:'عرض Westin Drives بتاريخ 23-9-2026 (مش مغطي الـ45 مم على K053250). اتجهز باكدج طلب تسعير لـ21 مورد بتاريخ 5-12-2026 - لسه ما اتبعتش.',
- owner:'Omar',status:'مستني مورد',nextAction:'إرسال طلب التسعير للموردين واستلام العروض',nextDate:'10-12-2026',lastUpd:'5-12-2026',rfqId:null};
+const INQ_SEED={id:'inq-1000-20252026',no:'1000/2025-2026',date:'01-12-2026',due:'20-12-2026',orderNo:'1000',
+ customer:'عميل تجريبي (قسم المشتريات)',subject:'استفسار تجريبي',
+ details:'بيانات تجريبية للتوضيح بس: 2 موتور مخفض، 2 قطعة لكل بند:\n1) موديل A-100 - 0.55 kW، نسبة تخفيض 50، خرج 28 rpm، تجويف 35 مم، تثبيت قدمي، من غير فرامل.\n2) موديل A-200 - 1.5 kW، نسبة تخفيض 50، خرج 29 rpm، تجويف 45 مم، تثبيت قدمي، بفرامل.\nالمطلوب: سعر FOB و CIF، ضمان ابتدائي 2%، وصلاحية العرض.',
+ action:'عرض تجريبي من مورد تجريبي بتاريخ 03-12-2026 (مش مغطي البند التاني). اتجهز باكدج طلب تسعير لـ3 موردين بتاريخ 05-12-2026 - لسه ما اتبعتش.',
+ owner:'',status:'مستني مورد',nextAction:'إرسال طلب التسعير للموردين واستلام العروض',nextDate:'15-12-2026',lastUpd:'05-12-2026',rfqId:null};
 function inqClosed(q){return !!(q&&(q.status==='مقفول'||q.status==='ملغي'))}
 function inqDays(q){const d=pDate(q&&q.due);return d?daysTo(d):null}
 function inqList(){return (S&&Array.isArray(S.inq))?S.inq:[]}
@@ -3346,7 +3346,7 @@ function inqCard(){const q=inqFind(S.inqCur);if(!q)return '';
  const ta=(k,lab)=>'<label style="width:100%">'+lab+'<textarea dir="auto" style="min-height:'+(k==='details'?130:95)+'px" oninput="inqSet(\''+q.id+'\',\''+k+'\',this.value)">'+esc(q[k]||'')+'</textarea></label>';
  const rf=q.rfqId&&S.rfqs.find(r=>r.id===q.rfqId);
  return '<div class="card" style="border:2px solid #1f4e79"><h2 id="inqTitle">استفسار: '+esc(q.no||'جديد')+'</h2>'
- +'<div class="row">'+inp('no','رقم الاستفسار','170px','1894/2025-2026')+inp('date','تاريخ الاستلام','130px','17-8-2026')+inp('due','الرد مستحق','130px','12-9-2026')+inp('orderNo','رقم الطلب / الأوردر','140px','1894')+inp('customer','العميل','260px','Egyptalum (Procurement Sector)')+inp('subject','الموضوع','200px','PLAT FORM')+'</div>'
+ +'<div class="row">'+inp('no','رقم الاستفسار','170px','1000/2025-2026')+inp('date','تاريخ الاستلام','130px','01-12-2026')+inp('due','الرد مستحق','130px','20-12-2026')+inp('orderNo','رقم الطلب / الأوردر','140px','1000')+inp('customer','العميل','260px','عميل تجريبي')+inp('subject','الموضوع','200px','موضوع تجريبي')+'</div>'
  +'<div class="row" style="margin-top:8px"><label style="width:170px">الحالة<select onchange="inqSet(\''+q.id+'\',\'status\',this.value)">'+INQ_ST.map(s=>'<option '+(q.status===s.n?'selected':'')+'>'+s.n+'</option>').join('')+'</select></label>'+inp('owner','المسؤول','150px','')+inp('lastUpd','آخر تحديث','130px','')+'</div>'
  +'<div class="row" style="margin-top:8px">'+ta('details','الاستفسار نفسه (المطلوب إيه بالظبط)')+'</div>'
  +'<div class="row" style="margin-top:8px">'+ta('action','الإجراء اللي اتعمل')+'</div>'
