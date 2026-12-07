@@ -112,6 +112,11 @@ body.dark .stp.on{background:#3f5f86;color:#eaf2fb}
 body.dark .stp.cur{background:#2e7d32;color:#fff}
 body.dark .pvbox .muted{color:#e8eef7}
 body.dark .pvbox{background:#3c4350}
+/* ===== شيت حالة الأسعار ===== */
+tr.stman td{background:#fff8e1!important}
+body.dark tr.stman td{background:#3b3315!important}
+tr.stman td input{background:#fffdf3}
+body.dark tr.stman td input{background:#2a2410}
 </style><link rel="manifest" href="manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icons/icon-192.png"></head><body>
 <header><h1><span style="display:inline-flex;align-items:center;gap:10px;direction:ltr"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImdDIiB4MT0iMCIgeTE9IjEiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMGY3NjZlIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjJkM2VlIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNDgiIGZpbGw9InVybCgjZ0MpIi8+PHBvbHlsaW5lIHBvaW50cz0iMjQsNzIgNTAsMjQgNzYsNzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIzOCw3MiA1MCw1MiA2Miw3MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGIzYjRhIiBzdHJva2Utb3BhY2l0eT0iLjU1IiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMjQiIHI9IjYiIGZpbGw9IiNmZGU2OGEiLz48L3N2Zz4=" width="38" height="38" alt="OM Apex" style="display:block"><span style="font-family:Segoe UI,DejaVu Sans,Arial;font-size:24px;letter-spacing:5px;line-height:1;direction:ltr;unicode-bidi:isolate;white-space:nowrap"><span style="font-weight:300;color:#fff">OM</span> <span style="font-weight:800;color:#67e8f9">APEX</span></span></span></h1>
 <label style="color:#fff">طلب التسعير الحالي<select id="cur" onchange="setCur(this.value)"></select></label>
@@ -1120,6 +1125,7 @@ render=function(){ensureS();themeApply();
  if(S.tab==='dash'){m.innerHTML=tDash();return}
  if(S.tab==='set'){m.innerHTML=tSet();return}if(S.tab==='lists'){m.innerHTML=tLists();return}if(S.tab==='clients'){m.innerHTML=tClients();return}if(S.tab==='lsup'){m.innerHTML=tLsup();return}if(S.tab==='tpl'){m.innerHTML=tTpl();tplLoad();return}
  if(S.tab==='auth'){m.innerHTML=tAuth();return}
+ if(S.tab==='stat'){m.innerHTML=tStat();return}
  if(!R()){m.innerHTML='<div class="card">ابدأ بإضافة طلب تسعير جديد من الزرار الأخضر فوق.</div>';return}
  const r=R();if(!r.tech)r.tech={};m.innerHTML={rfq:tRfq,quotes:tQuotes,cmp:tCmp,tech:tTech,fin:tFin}[S.tab]()}
 
@@ -1575,7 +1581,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612071030';
+const BUILD_ID='202612071620';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -2419,7 +2425,7 @@ ${r.items.map(it=>{const v=x.per[it.id];const c=(x.q.p[it.id]||{}).comp;const no
 <tr><td class="sup"><b>أرخص سعر لكل بند</b></td><td colspan="9" class="muted" style="font-size:12px">من العروض غير المرفوضة فنيًا والأسعار المقبولة</td>${r.items.map(it=>{const qid=best[it.id];if(!qid)return '<td class="muted">-</td>';const x=res.find(y=>y.q.id===qid);const v=x.per[it.id];return `<td class="best" title="${esc(x.q.supplier)}"><b>${v.toFixed(2)}</b><br><span class="muted" style="font-size:10px">${esc(short(x.q.supplier).slice(0,18))}</span></td>`}).join('')}<td><b>${an?award.toFixed(2):'-'}</b></td><td>${an}/${N}</td><td colspan="3"></td></tr></table></div>
 <p class="muted">الأخضر = أقل سعر للبند بين العروض غير المرفوضة فنياً والأسعار المقبولة. الأصفر ⚠ = سعر مشكوك فيه (بعيد جدًا عن باقي العروض أو رقم غير منطقي) — مش محسوب في الإجمالي ولا الأرخص لحد ما تراجعه. ✓ مطابق، ✗ غير مطابق. المجاميع الجزئية مش للمقارنة المباشرة مع الشاملة.</p><button class="b" onclick="exportCmp()">تصدير المقارنة Excel</button></div>`}
 /* offers tab: add warranty + status to each quote card */
-function qCard(r,q,qi){return `<div class="card"><div class="row">${qf(qi,'supplier','المورد','200px')}${qf(qi,'country','الدولة','120px')}
+function qCard(r,q,qi){return `<div class="card"><div class="row">${qf(qi,'supplier','المورد','200px')}${qf(qi,'country','الدولة','120px')}${qf(qi,'ref','مرجع العرض (Offer No.)','160px')}
 <label style="width:90px">العملة<input list="curs" value="${esc(q.currency)}" oninput="R().quotes[${qi}].currency=this.value.toUpperCase();save()"></label>${qf(qi,'incoterm','الشحن (Incoterm)','110px')}${qf(qi,'lead','مدة التسليم','110px')}${qf(qi,'validity','صلاحية العرض','110px')}${qf(qi,'warranty','الضمان','110px')}${qf(qi,'payment','شروط الدفع','140px')}
 <label style="width:130px">حالة العرض<select onchange="R().quotes[${qi}].st=this.value;save()">${Object.keys(QST).map(k=>`<option value="${k}" ${(q.st||'')===k?'selected':''}>${QST[k]}</option>`).join('')}</select></label>${viaSel(qi,q.via||'')}${qf(qi,'notes','ملاحظات','180px')}
 <button class="b r s" onclick="if(confirm('حذف العرض؟')){R().quotes.splice(${qi},1);save();render()}">حذف</button></div>
@@ -3378,6 +3384,288 @@ render=function(){_renderI();try{inqBadge()}catch(e){}};
 function inqBadge(){const n=inqOverdue().length;if(!n)return;const b=document.querySelector('#nav button[onclick*="inq"]');if(!b||b.querySelector('.inqb'))return;
  const sp=document.createElement('span');sp.className='inqb';sp.style.cssText='background:#c62828;color:#fff;border-radius:9px;padding:0 6px;margin-inline-start:5px;font-size:11px;display:inline-block';sp.textContent=n;b.appendChild(sp)}
 try{const _navO=navOrder;navOrder=function(){const o=_navO();if(!o.includes('inq')){const i=o.indexOf('dash');o.splice(i<0?0:i+1,0,'inq')}return o}}catch(e){}
+
+/* ================= v7: شيت حالة الأسعار (price status sheet) ================= */
+const ST_FLD=['sup','unit','cur','ref','lead','note'];
+const ST_COMP={ok:'مطابق فنياً',part:'مطابق جزئياً',no:'غير مطابق'};
+function stEnsure(r){if(!r)return {ov:{},extra:{}};r.stat=r.stat||{};
+ if(!r.stat.ov||typeof r.stat.ov!=='object'||Array.isArray(r.stat.ov))r.stat.ov={};
+ if(!r.stat.extra||typeof r.stat.extra!=='object'||Array.isArray(r.stat.extra))r.stat.extra={};
+ return r.stat}
+const stNum=s=>{try{const v=parseNum(String(s==null?'':s));return isFinite(v)?v:null}catch(e){return null}};
+const stFmt=n=>{if(n==null||isNaN(n))return '';const s=Math.abs(n).toFixed(2).split('.');s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,',');return (n<0?'-':'')+s.join('.')};
+const stQty=it=>{const v=stNum(it&&it.qty);return v==null?0:v};
+const stDesc=it=>String((it&&it.desc)||'').split('\n')[0];
+function stTitle(r){if(!r)return '';const t=(r.stat&&r.stat.title||'').trim();if(t)return t;
+ const no=r.no?('INQ '+r.no):'';const sub=(r.subject||'').trim();return [no,sub].filter(Boolean).join(' — ')||'Price status'}
+function stSetTitle(v){const r=R();if(!r)return;const st=stEnsure(r);const t=String(v||'');if(t.trim())st.title=t;else delete st.title;save();const b=document.getElementById('stBadge');if(b)b.innerHTML=stBadge(r)}
+function stAuto(r,it,q,ln){
+ const bits=[];const comp=(ln&&ln.comp)||'';
+ if(ST_COMP[comp])bits.push(ST_COMP[comp]);
+ if(ln&&ln.flag)bits.push(String(ln.flag));
+ const terms=[q.incoterm,q.payment,q.notes].filter(x=>String(x||'').trim()).join(' · ');
+ if(terms)bits.push(terms);
+ const off=String((ln&&ln.offered)||'').split('\n')[0].trim();
+ return {sup:q.supplier||'',unit:(ln&&ln.unit!=null)?String(ln.unit):'',cur:(q.currency||''),
+  ref:[String(q.ref||'').trim(),off].filter(Boolean).join(' — '),lead:q.lead||'',note:bits.join(' · ')};
+}
+function stEff(st,rw){
+ const o=(st.ov&&st.ov[rw.itemId+'|'+rw.key])||{};const e={};let man=false;
+ ST_FLD.forEach(k=>{const has=Object.prototype.hasOwnProperty.call(o,k);e[k]=has?o[k]:rw.auto[k];if(has)man=true});
+ const out={key:rw.key,itemId:rw.itemId,qid:rw.qid,xid:rw.xid,manual:man,auto:rw.auto};
+ ST_FLD.forEach(k=>{out[k]=e[k]==null?'':e[k]});
+ return out;
+}
+function stGroups(r){
+ if(!r)return [];const st=stEnsure(r);const out=[];
+ (r.items||[]).forEach(it=>{
+  const rows=[];
+  (r.quotes||[]).forEach(q=>{const ln=(q.p||{})[it.id];if(!ln)return;
+   const has=String(ln.unit==null?'':ln.unit).trim()!==''||String(ln.offered||'').trim()!=='';
+   if(!has)return;
+   rows.push({key:q.id,qid:q.id,itemId:it.id,auto:stAuto(r,it,q,ln)});
+  });
+  ((st.extra&&st.extra[it.id])||[]).forEach(x=>{
+   rows.push({key:'x'+x.id,xid:x.id,itemId:it.id,auto:{sup:x.sup||'',unit:x.unit||'',cur:x.cur||'',ref:x.ref||'',lead:x.lead||'',note:x.note||''}});
+  });
+  out.push({it:it,rows:rows.map(rw=>stEff(st,rw))});
+ });
+ return out;
+}
+function stBest(g){
+ const out={};const priced=(g.rows||[]).filter(rw=>stNum(rw.unit)!=null);
+ if(priced.length<2)return out;
+ const curs=new Set(priced.map(rw=>String(rw.cur||'').trim().toUpperCase()));
+ if(curs.size!==1)return out;
+ let min=null;const lows=[];
+ priced.forEach(rw=>{const v=stNum(rw.unit);if(min==null||v<min){min=v;lows.length=0;lows.push(rw.key)}else if(v===min)lows.push(rw.key)});
+ if(lows.length===1)out[lows[0]]=1;
+ return out;
+}
+function stLine(rw,it){const u=stNum(rw.unit);if(u==null)return null;return u*stQty(it)}
+function stCurTxt(n,cur){if(n==null)return '';const c=String(cur||'').trim().toUpperCase();return (c?c+' ':'')+stFmt(n)}
+function stEn(t){return String(t==null?'':t).replace(/مطابق فنياً/g,'Compliant').replace(/مطابق جزئياً/g,'Partial match').replace(/غير مطابق/g,'Not matching').replace(/\(بند /g,'(item ')}
+function stTotals(r,groups){
+ const m={},order=[];
+ groups.forEach(g=>(g.rows||[]).forEach(rw=>{
+  const u=stNum(rw.unit);if(u==null)return;
+  const cur=String(rw.cur||'').trim().toUpperCase()||'—';
+  const k=(rw.sup||'')+'||'+cur;
+  if(!m[k]){m[k]={sup:rw.sup||'(بدون مورد)',cur:cur,total:0,items:0,ref:'',parts:[]};order.push(k)}
+  const q=stQty(g.it);
+  m[k].total+=u*q;m[k].items++;
+  m[k].parts.push((q?(q+' × '):'')+stFmt(u)+(g.it.no?' (بند '+g.it.no+')':''));
+  if(!m[k].ref&&rw.ref)m[k].ref=rw.ref;
+ }));
+ return order.map(k=>m[k]);
+}
+function stBadge(r){
+ const st=stEnsure(r);const ov=Object.keys(st.ov||{}).length;
+ const ex=Object.keys(st.extra||{}).reduce((a,k)=>a+((st.extra[k]||[]).length),0);
+ if(!ov&&!ex)return 'كل الخانات جاية من الطلب والعروض زي ما هي.';
+ return (ov?('فيه '+ov+' تعديل يدوي محفوظ'):'')+(ov&&ex?' + ':'')+(ex?('فيه '+ex+' سطر يدوي'):'')+' - مش بيتغيروا لو المصدر اتحدث.';
+}
+function stSet(itemId,key,field,val){
+ const r=R();if(!r)return;const st=stEnsure(r);
+ if(String(key).charAt(0)==='x'){
+  const xid=String(key).slice(1);const x=((st.extra[itemId])||[]).find(y=>y.id===xid);
+  if(!x)return;x[field]=val;save();stRefresh(r);return;
+ }
+ let auto='';
+ stGroups(r).forEach(g=>(g.rows||[]).forEach(rw=>{if(rw.itemId===itemId&&rw.key===key)auto=rw.auto[field]==null?'':String(rw.auto[field])}));
+ const k=itemId+'|'+key;const o=Object.assign({},(st.ov&&st.ov[k])||{});
+ if(String(val)===auto)delete o[field];else o[field]=val;
+ if(Object.keys(o).length)st.ov[k]=o;else delete st.ov[k];
+ save();stRefresh(r);
+}
+function stRefresh(r){
+ try{
+  const groups=stGroups(r);
+  const t=document.getElementById('stTotals');if(t)t.innerHTML=stTotalsHtml(r,groups);
+  const b=document.getElementById('stBadge');if(b)b.innerHTML=stBadge(r);
+  groups.forEach(g=>(g.rows||[]).forEach(rw=>{
+   const lt=document.getElementById('stLT_'+rw.itemId+'_'+rw.key);
+   if(lt)lt.textContent=stCurTxt(stLine(rw,g.it),rw.cur);
+   const tr=document.getElementById('stR_'+rw.itemId+'_'+rw.key);
+   if(tr)tr.className=rw.manual?'stman':'';
+   const rb=document.getElementById('stRB_'+rw.itemId+'_'+rw.key);
+   if(rb)rb.style.display=rw.manual?'':'none';
+  }));
+ }catch(e){}
+}
+function stResetRow(itemId,key){
+ const r=R();if(!r)return;const st=stEnsure(r);
+ delete st.ov[itemId+'|'+key];save();render();
+}
+function stResetAll(){
+ const r=R();if(!r)return;const st=stEnsure(r);
+ if(!Object.keys(st.ov).length)return toast('مفيش تعديلات يدوية');
+ if(!confirm('مسح كل التعديلات اليدوية على الشيت؟ (الأسعار هترجع من الطلب والعروض زي ما هي)'))return;
+ st.ov={};save();render();toast('اتمسحت التعديلات اليدوية');
+}
+function stAddExtra(itemId){
+ const r=R();if(!r)return;const st=stEnsure(r);
+ st.extra[itemId]=st.extra[itemId]||[];
+ st.extra[itemId].push({id:uid(),sup:'',unit:'',cur:'',ref:'',lead:'',note:''});
+ save();render();
+}
+function stDelExtra(itemId,xid){
+ const r=R();if(!r)return;const st=stEnsure(r);
+ st.extra[itemId]=(st.extra[itemId]||[]).filter(x=>x.id!==xid);
+ if(!st.extra[itemId].length)delete st.extra[itemId];
+ save();render();
+}
+function stIn(rw,f,w,dir){
+ const v=rw[f]==null?'':String(rw[f]);
+ if(f==='note')return '<textarea dir="auto" title="'+esc(v)+'" style="min-height:44px;height:44px;width:'+(w||'100%')+'" oninput="stSet(\''+rw.itemId+'\',\''+rw.key+'\',\''+f+'\',this.value)">'+esc(v)+'</textarea>';
+ return '<input '+(dir?'dir="'+dir+'"':'dir="auto"')+' title="'+esc(v)+'" style="width:'+(w||'100%')+'" value="'+esc(v)+'" oninput="stSet(\''+rw.itemId+'\',\''+rw.key+'\',\''+f+'\',this.value)">';
+}
+function stTable(r,groups){
+ const any=groups.some(g=>(g.rows||[]).length);
+ let h='<div class="card"><h2>البنود والعروض</h2>';
+ if(!any)return h+'<p class="muted">لسه مفيش عروض موردين على الطلب ده. ضيف بنود من تبويب "طلبات التسعير" وعروض من "عروض الموردين" - الشيت بيتملي لوحده.</p></div>';
+ h+='<div class="scroll"><table><tr><th>م</th><th>البند / P/N</th><th>الكمية</th><th>المورد</th><th>سعر الوحدة</th><th>العملة</th><th>إجمالي السطر</th><th>مرجع العرض / Offer</th><th>مدة التوريد</th><th>ملاحظات</th><th></th></tr>';
+ groups.forEach(g=>{
+  const it=g.it;
+  if(!(g.rows||[]).length){
+   h+='<tr><td style="text-align:center;font-weight:bold">'+esc(it.no||'')+'</td><td style="min-width:220px;white-space:pre-wrap">'+esc(stDesc(it))+'</td><td style="text-align:center">'+esc(it.qty||'')+'</td><td colspan="8" class="muted">مفيش عرض مورد على البند ده</td></tr>';
+   return;
+  }
+  const n=g.rows.length;const best=stBest(g);
+  g.rows.forEach((rw,i)=>{
+   h+='<tr id="stR_'+rw.itemId+'_'+rw.key+'" class="'+(rw.manual?'stman':'')+'">';
+   if(i===0)h+='<td rowspan="'+n+'" style="text-align:center;font-weight:bold">'+esc(it.no||'')+'</td><td rowspan="'+n+'" style="min-width:200px;max-width:300px;white-space:pre-wrap">'+esc(stDesc(it))+'</td><td rowspan="'+n+'" style="text-align:center">'+esc(it.qty||'')+'</td>';
+   h+='<td>'+stIn(rw,'sup','170px')+'</td>'
+    +'<td class="'+(best[rw.key]?'best':'')+'">'+stIn(rw,'unit','100px','ltr')+'</td>'
+    +'<td>'+stIn(rw,'cur','64px','ltr')+'</td>'
+    +'<td id="stLT_'+rw.itemId+'_'+rw.key+'" class="muted" style="text-align:center;white-space:nowrap">'+esc(stCurTxt(stLine(rw,it),rw.cur))+'</td>'
+    +'<td>'+stIn(rw,'ref','170px')+'</td>'
+    +'<td>'+stIn(rw,'lead','100px')+'</td>'
+    +'<td style="min-width:240px">'+stIn(rw,'note','100%')+'</td>'
+    +'<td style="white-space:nowrap"><button id="stRB_'+rw.itemId+'_'+rw.key+'" class="b s o" title="رجوع لقيمة المصدر" style="display:'+(rw.manual?'':'none')+'" onclick="stResetRow(\''+rw.itemId+'\',\''+rw.key+'\')">↺</button>'
+    +(rw.xid?' <button class="b s r" title="حذف السطر اليدوي" onclick="stDelExtra(\''+rw.itemId+'\',\''+rw.xid+'\')">✕</button>':'')+'</td>';
+   h+='</tr>';
+  });
+  h+='<tr><td colspan="11" style="border:0;padding:2px 6px"><button class="b s o" onclick="stAddExtra(\''+it.id+'\')">+ سطر يدوي للبند</button></td></tr>';
+ });
+ h+='</table></div><p class="muted">الأخضر: أقل سعر للبند بين العروض اللي بنفس العملة. الأصفر: سطر فيه تعديل يدوي محفوظ (↺ بيرجّعه للمصدر).</p></div>';
+ return h;
+}
+function stTotalsHtml(r,groups){
+ const ts=stTotals(r,groups);
+ if(!ts.length)return '';
+ const minByCur={},cntByCur={};
+ ts.forEach(t=>{cntByCur[t.cur]=(cntByCur[t.cur]||0)+1;if(minByCur[t.cur]==null||t.total<minByCur[t.cur])minByCur[t.cur]=t.total});
+ const curs=Object.keys(cntByCur);
+ const multi=curs.length>1;
+ return '<div class="card"><h2>الإجماليات لكل مورد</h2><div class="scroll"><table><tr><th>المورد</th><th>العملة</th><th>عدد البنود</th><th>الإجمالي</th><th>مرجع العرض</th><th>الحساب</th></tr>'
+ +ts.map(t=>{const best=cntByCur[t.cur]>1&&t.total===minByCur[t.cur];
+  return '<tr><td>'+esc(t.sup)+'</td><td dir="ltr" style="text-align:center">'+esc(t.cur)+'</td><td style="text-align:center">'+t.items+'</td><td class="'+(best?'best':'')+'" style="white-space:nowrap;text-align:center">'+esc(stCurTxt(t.total,t.cur))+'</td><td>'+esc(t.ref||'')+'</td><td class="muted" style="font-size:12px">'+esc(t.parts.join(' + '))+'</td></tr>'}).join('')
+ +'</table></div>'
+ +(multi?'<p class="muted">الطلب فيه أكتر من عملة: كل إجمالي بيتجمع في عملته زي ما اتكتبت، ومفيش تحويل بين العملات في الشيت ده.</p>':'')
+ +(curs.length===1&&cntByCur[curs[0]]>1?'<p class="muted">الإجمالي الأقل معلّم بالأخضر. الأسعار من غير شحن أو ضرائب إلا لو مكتوبة في ملاحظات المورد.</p>':'')
+ +'</div>';
+}
+function tStat(){
+ const r=R();if(!r)return '<div class="card">اختار طلب تسعير الأول من فوق.</div>';
+ const st=stEnsure(r);const groups=stGroups(r);
+ const head='<div class="card"><h2>شيت حالة الأسعار</h2>'
+ +'<div class="note">الشيت بيتملي لوحده: سطر لكل مورد لكل بند من بنود الطلب، بالسعر ومرجع العرض ومدة التوريد والملاحظات اللي في عروض الموردين. عدّل أي خانة لو عايز - التعديل بيتحفظ ومش بيروح لو المصدر اتحدث، ودوس ↺ ترجع لقيمة المصدر. الأسعار بتتعرض زي ما اتكتبت في عملة كل عرض، ومفيش تحويل تلقائي.</div>'
+ +'<div class="row"><label style="width:100%">عنوان الشيت (زي ما هيطلع في ملف الإكسل)<input dir="auto" value="'+esc((st.title||''))+'" placeholder="'+esc(stTitle(r))+'" oninput="stSetTitle(this.value)"></label></div>'
+ +'<div class="row" style="margin-top:8px"><button class="b g" onclick="stExport()">⬇ تصدير Excel</button><button class="b o" onclick="stResetAll()">↺ مسح كل التعديلات اليدوية</button><span id="stBadge" class="muted">'+stBadge(r)+'</span></div></div>';
+ return head+stTable(r,groups)+'<div id="stTotals">'+stTotalsHtml(r,groups)+'</div>';
+}
+/* ---- تصدير Excel بنفس شكل ملف status ---- */
+async function stXlsx(r,groups){
+ const z=new JSZip();
+ const colL=n=>{let s='';n++;while(n){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+ const xe=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const rows=[],merges=[];
+ const blank=()=>new Array(10).fill(null);
+ let row=blank();row[0]={v:stTitle(r),s:2};rows.push(row);merges.push('A1:J1');
+ row=blank();
+ [['#',0],['P/N',1],['Qty',2],['Company Name',3],['Unit price',4],['Offer',5],['',6],['Delivery Time',7],['Notes',8],['',9]].forEach(h=>{if(h[0]!=='')row[h[1]]={v:h[0],s:1}});
+ row[6]={v:'',s:1};row[9]={v:'',s:1};
+ rows.push(row);merges.push('F2:G2');merges.push('I2:J2');
+ groups.forEach(g=>{
+  const it=g.it;
+  if(!(g.rows||[]).length)return;
+  const start=rows.length+1;const n=g.rows.length;
+  g.rows.forEach((rw,i)=>{
+   const ln=blank();
+   if(i===0){ln[0]={v:it.no||'',s:3};ln[1]={v:stDesc(it),s:3};ln[2]={v:it.qty||'',s:3}}
+   const rawU=String(rw.unit||'').trim();const nU=/^[\d.,\s]+$/.test(rawU)?stNum(rawU):null;
+   const price=[String(rw.cur||'').trim().toUpperCase(),nU!=null?stFmt(nU):rawU].filter(Boolean).join(' ');
+   ln[3]={v:rw.sup||'',s:3};ln[4]={v:price,s:3};ln[5]={v:rw.ref||'',s:3};ln[6]={v:'',s:3};ln[7]={v:rw.lead||'',s:3};ln[8]={v:stEn(rw.note),s:3};ln[9]={v:'',s:3};
+   rows.push(ln);
+  });
+  const end=start+n-1;
+  if(n>1){merges.push('A'+start+':A'+end);merges.push('B'+start+':B'+end);merges.push('C'+start+':C'+end)}
+ });
+ const ts=stTotals(r,groups);
+ if(ts.length){
+  rows.push(blank());
+  ts.forEach(t=>{const ln=blank();
+   ln[3]={v:t.sup,s:4};ln[4]={v:stCurTxt(t.total,t.cur),s:4};ln[5]={v:t.ref||'',s:3};ln[6]={v:'',s:3};ln[8]={v:stEn(t.parts.join(' + '))+' = '+stCurTxt(t.total,t.cur),s:3};ln[9]={v:'',s:3};
+   rows.push(ln)});
+ }
+ const sd=rows.map((cells,ri)=>{
+  const cs=cells.map((c,ci)=>c==null?'':'<c r="'+colL(ci)+(ri+1)+'" s="'+c.s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(c.v)+'</t></is></c>').join('');
+  const ht=(ri===0?24:(ri===1?20:40));
+  return '<row r="'+(ri+1)+'" ht="'+ht+'" customHeight="1">'+cs+'</row>';
+ }).join('');
+ const widths=[6,55,8,26,18,24,26,20,55,18].map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('');
+ const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+  +'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+  +'<sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+  +'<sheetFormatPr defaultRowHeight="15"/>'
+  +'<cols>'+widths+'</cols>'
+  +'<sheetData>'+sd+'</sheetData>'
+  +(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>':'')
+  +'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'
+  +'<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+  +'</worksheet>';
+ const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+  +'<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+  +'<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6EDF5"/><bgColor indexed="64"/></patternFill></fill></fills>'
+  +'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFA6A6A6"/></left><right style="thin"><color rgb="FFA6A6A6"/></right><top style="thin"><color rgb="FFA6A6A6"/></top><bottom style="thin"><color rgb="FFA6A6A6"/></bottom><diagonal/></border></borders>'
+  +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+  +'<cellXfs count="5">'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+  +'<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+  +'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+ z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+ z.file('xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Update" sheetId="1" r:id="rId1"/></sheets></workbook>');
+ z.file('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+ z.file('xl/worksheets/sheet1.xml',sheet);
+ z.file('xl/styles.xml',styles);
+ return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function stExport(){
+ const r=R();if(!r)return toast('اختار طلب الأول');
+ const groups=stGroups(r);
+ if(!groups.some(g=>(g.rows||[]).length))return alert('مفيش عروض موردين على الطلب ده تتعمل تصدير.');
+ try{const b=await stXlsx(r,groups);dl(b,'status_'+(r.no||'rfq').replace(/[^\w\-]+/g,'_')+'.xlsx');toast('اتنزل ملف الإكسل')}
+ catch(e){alert('تعذر التصدير: '+((e&&e.message)||e))}
+}
+/* ---- ربط التبويب ---- */
+if(!ALLTABS.some(t=>t[0]==='stat')){const i=ALLTABS.findIndex(t=>t[0]==='cmp');ALLTABS.splice(i<0?ALLTABS.length:i+1,0,['stat','شيت الأسعار'])}
+const _roleEnsureS=roleEnsure;
+roleEnsure=function(){_roleEnsureS();
+ try{['sales','purchasing','accountant'].forEach(k=>{const c=S.roleCfg&&S.roleCfg[k];if(c&&Array.isArray(c.tabs)&&!c.tabs.includes('stat')){const i=c.tabs.indexOf('cmp');c.tabs.splice(i<0?c.tabs.length:i+1,0,'stat')}})}catch(e){}};
+const _tRfqStat=tRfq;
+tRfq=function(){let h=_tRfqStat();
+ try{const r=R();if(r){const n=stGroups(r).reduce((a,g)=>a+(g.rows||[]).length,0);
+  h='<div class="row" style="margin-bottom:10px"><button class="b" onclick="S.tab=\'stat\';save();render()">📊 شيت الأسعار</button><span class="muted">'+(n?('بيتملي لوحده من '+n+' سطر عرض مورد على '+r.items.length+' بند.'):'هيتملي لوحده أول ما تسجل عروض الموردين.')+'</span></div>'+h}}catch(e){}
+ return h};
+const _navOrderStat=navOrder;
+navOrder=function(){const o=_navOrderStat();if(!o.includes('stat')){const i=o.indexOf('cmp');o.splice(i<0?o.length:i+1,0,'stat')}return o};
 
 document.addEventListener('DOMContentLoaded',()=>{});
 </script>
