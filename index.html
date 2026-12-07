@@ -115,6 +115,9 @@ body.dark .pvbox{background:#3c4350}
 /* ===== شيت حالة الأسعار ===== */
 tr.stman td{background:#fff8e1!important}
 body.dark tr.stman td{background:#3b3315!important}
+tr.strej td{background:#fdeaea!important}
+body.dark tr.strej td{background:#3a1c1c!important}
+tr.strej td input,tr.strej td textarea{opacity:.65}
 tr.stman td input{background:#fffdf3}
 body.dark tr.stman td input{background:#2a2410}
 </style><link rel="manifest" href="manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icons/icon-192.png"></head><body>
@@ -1581,7 +1584,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612071620';
+const BUILD_ID='202612072145';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -3407,13 +3410,14 @@ function stAuto(r,it,q,ln){
  if(terms)bits.push(terms);
  const off=String((ln&&ln.offered)||'').split('\n')[0].trim();
  return {sup:q.supplier||'',unit:(ln&&ln.unit!=null)?String(ln.unit):'',cur:(q.currency||''),
-  ref:[String(q.ref||'').trim(),off].filter(Boolean).join(' — '),lead:q.lead||'',note:bits.join(' · ')};
+  ref:[String(q.ref||'').trim(),off].filter(Boolean).join(' — '),lead:q.lead||'',note:bits.join(' · '),comp:(ln&&ln.comp)||''};
 }
 function stEff(st,rw){
  const o=(st.ov&&st.ov[rw.itemId+'|'+rw.key])||{};const e={};let man=false;
  ST_FLD.forEach(k=>{const has=Object.prototype.hasOwnProperty.call(o,k);e[k]=has?o[k]:rw.auto[k];if(has)man=true});
  const out={key:rw.key,itemId:rw.itemId,qid:rw.qid,xid:rw.xid,manual:man,auto:rw.auto};
  ST_FLD.forEach(k=>{out[k]=e[k]==null?'':e[k]});
+ out.comp=String((rw.auto&&rw.auto.comp)||'');out.qst=String(rw.qst||'');
  return out;
 }
 function stGroups(r){
@@ -3423,17 +3427,19 @@ function stGroups(r){
   (r.quotes||[]).forEach(q=>{const ln=(q.p||{})[it.id];if(!ln)return;
    const has=String(ln.unit==null?'':ln.unit).trim()!==''||String(ln.offered||'').trim()!=='';
    if(!has)return;
-   rows.push({key:q.id,qid:q.id,itemId:it.id,auto:stAuto(r,it,q,ln)});
+   rows.push({key:q.id,qid:q.id,itemId:it.id,qst:(q.st||''),auto:stAuto(r,it,q,ln)});
   });
   ((st.extra&&st.extra[it.id])||[]).forEach(x=>{
-   rows.push({key:'x'+x.id,xid:x.id,itemId:it.id,auto:{sup:x.sup||'',unit:x.unit||'',cur:x.cur||'',ref:x.ref||'',lead:x.lead||'',note:x.note||''}});
+   rows.push({key:'x'+x.id,xid:x.id,itemId:it.id,qst:'',auto:{sup:x.sup||'',unit:x.unit||'',cur:x.cur||'',ref:x.ref||'',lead:x.lead||'',note:x.note||'',comp:''}});
   });
   out.push({it:it,rows:rows.map(rw=>stEff(st,rw))});
  });
  return out;
 }
+const stRej=rw=>!!rw&&(String(rw.comp||'')==='no'||String(rw.qst||'')==='rej');
+const stPriced=rw=>!stRej(rw)&&stNum(rw.unit)!=null;
 function stBest(g){
- const out={};const priced=(g.rows||[]).filter(rw=>stNum(rw.unit)!=null);
+ const out={};const priced=(g.rows||[]).filter(rw=>stPriced(rw));
  if(priced.length<2)return out;
  const curs=new Set(priced.map(rw=>String(rw.cur||'').trim().toUpperCase()));
  if(curs.size!==1)return out;
@@ -3444,20 +3450,23 @@ function stBest(g){
 }
 function stLine(rw,it){const u=stNum(rw.unit);if(u==null)return null;return u*stQty(it)}
 function stCurTxt(n,cur){if(n==null)return '';const c=String(cur||'').trim().toUpperCase();return (c?c+' ':'')+stFmt(n)}
+function stLineCell(rw,it){return esc(stCurTxt(stLine(rw,it),rw.cur))+(stRej(rw)?'<br><span class="tag t-no" style="margin-top:3px">مستبعد</span>':'')}
 function stEn(t){return String(t==null?'':t).replace(/مطابق فنياً/g,'Compliant').replace(/مطابق جزئياً/g,'Partial match').replace(/غير مطابق/g,'Not matching').replace(/\(بند /g,'(item ')}
 function stTotals(r,groups){
- const m={},order=[];
+ const m={},order=[];const totalItems=(r&&r.items?r.items.length:0);
  groups.forEach(g=>(g.rows||[]).forEach(rw=>{
-  const u=stNum(rw.unit);if(u==null)return;
   const cur=String(rw.cur||'').trim().toUpperCase()||'—';
   const k=(rw.sup||'')+'||'+cur;
-  if(!m[k]){m[k]={sup:rw.sup||'(بدون مورد)',cur:cur,total:0,items:0,ref:'',parts:[]};order.push(k)}
+  if(!m[k]){m[k]={sup:rw.sup||'(بدون مورد)',cur:cur,total:0,items:0,ids:{},totalItems:totalItems,partial:true,excluded:0,ref:'',parts:[]};order.push(k)}
+  if(stRej(rw)){m[k].excluded++;return}
+  const u=stNum(rw.unit);if(u==null)return;
   const q=stQty(g.it);
-  m[k].total+=u*q;m[k].items++;
+  m[k].total+=u*q;
+  if(!m[k].ids[rw.itemId]){m[k].ids[rw.itemId]=1;m[k].items++}
   m[k].parts.push((q?(q+' × '):'')+stFmt(u)+(g.it.no?' (بند '+g.it.no+')':''));
   if(!m[k].ref&&rw.ref)m[k].ref=rw.ref;
  }));
- return order.map(k=>m[k]);
+ return order.map(k=>{const t=m[k];t.partial=!(t.totalItems>0&&t.items>=t.totalItems);delete t.ids;return t});
 }
 function stBadge(r){
  const st=stEnsure(r);const ov=Object.keys(st.ov||{}).length;
@@ -3485,7 +3494,7 @@ function stRefresh(r){
   const b=document.getElementById('stBadge');if(b)b.innerHTML=stBadge(r);
   groups.forEach(g=>(g.rows||[]).forEach(rw=>{
    const lt=document.getElementById('stLT_'+rw.itemId+'_'+rw.key);
-   if(lt)lt.textContent=stCurTxt(stLine(rw,g.it),rw.cur);
+   if(lt)lt.innerHTML=stLineCell(rw,g.it);
    const tr=document.getElementById('stR_'+rw.itemId+'_'+rw.key);
    if(tr)tr.className=rw.manual?'stman':'';
    const rb=document.getElementById('stRB_'+rw.itemId+'_'+rw.key);
@@ -3533,12 +3542,12 @@ function stTable(r,groups){
   }
   const n=g.rows.length;const best=stBest(g);
   g.rows.forEach((rw,i)=>{
-   h+='<tr id="stR_'+rw.itemId+'_'+rw.key+'" class="'+(rw.manual?'stman':'')+'">';
+   h+='<tr id="stR_'+rw.itemId+'_'+rw.key+'" class="'+(rw.manual?'stman':'')+(stRej(rw)?' strej':'')+'">';
    if(i===0)h+='<td rowspan="'+n+'" style="text-align:center;font-weight:bold">'+esc(it.no||'')+'</td><td rowspan="'+n+'" style="min-width:200px;max-width:300px;white-space:pre-wrap">'+esc(stDesc(it))+'</td><td rowspan="'+n+'" style="text-align:center">'+esc(it.qty||'')+'</td>';
    h+='<td>'+stIn(rw,'sup','170px')+'</td>'
     +'<td class="'+(best[rw.key]?'best':'')+'">'+stIn(rw,'unit','100px','ltr')+'</td>'
     +'<td>'+stIn(rw,'cur','64px','ltr')+'</td>'
-    +'<td id="stLT_'+rw.itemId+'_'+rw.key+'" class="muted" style="text-align:center;white-space:nowrap">'+esc(stCurTxt(stLine(rw,it),rw.cur))+'</td>'
+    +'<td id="stLT_'+rw.itemId+'_'+rw.key+'" class="muted" style="text-align:center;white-space:nowrap">'+stLineCell(rw,it)+'</td>'
     +'<td>'+stIn(rw,'ref','170px')+'</td>'
     +'<td>'+stIn(rw,'lead','100px')+'</td>'
     +'<td style="min-width:240px">'+stIn(rw,'note','100%')+'</td>'
@@ -3548,29 +3557,37 @@ function stTable(r,groups){
   });
   h+='<tr><td colspan="11" style="border:0;padding:2px 6px"><button class="b s o" onclick="stAddExtra(\''+it.id+'\')">+ سطر يدوي للبند</button></td></tr>';
  });
- h+='</table></div><p class="muted">الأخضر: أقل سعر للبند بين العروض اللي بنفس العملة. الأصفر: سطر فيه تعديل يدوي محفوظ (↺ بيرجّعه للمصدر).</p></div>';
+ h+='</table></div><p class="muted">الأخضر: أقل سعر للبند بين العروض اللي بنفس العملة واللي مش مرفوضة فنياً. الأحمر "مستبعد": السطر مش داخل المقارنة لأنه غير مطابق فنياً أو عرضه مرفوض (بتتظبط من تبويب العروض). الأصفر: سطر فيه تعديل يدوي محفوظ (↺ بيرجّعه للمصدر).</p></div>';
  return h;
 }
 function stTotalsHtml(r,groups){
  const ts=stTotals(r,groups);
  if(!ts.length)return '';
- const minByCur={},cntByCur={};
- ts.forEach(t=>{cntByCur[t.cur]=(cntByCur[t.cur]||0)+1;if(minByCur[t.cur]==null||t.total<minByCur[t.cur])minByCur[t.cur]=t.total});
- const curs=Object.keys(cntByCur);
+ const byCur={};ts.forEach(t=>{(byCur[t.cur]=byCur[t.cur]||[]).push(t)});
+ const green={};
+ Object.keys(byCur).forEach(c=>{const list=byCur[c];const full=list.filter(t=>!t.partial);
+  if(list.length<2||full.length<2)return;
+  let min=null,ties=0;
+  full.forEach(t=>{if(min==null||t.total<min){min=t.total;ties=1}else if(t.total===min)ties++});
+  if(ties===1){const w=full.filter(t=>t.total===min)[0];if(w)green[ts.indexOf(w)]=1}});
+ const curs=Object.keys(byCur);
  const multi=curs.length>1;
- return '<div class="card"><h2>الإجماليات لكل مورد</h2><div class="scroll"><table><tr><th>المورد</th><th>العملة</th><th>عدد البنود</th><th>الإجمالي</th><th>مرجع العرض</th><th>الحساب</th></tr>'
- +ts.map(t=>{const best=cntByCur[t.cur]>1&&t.total===minByCur[t.cur];
-  return '<tr><td>'+esc(t.sup)+'</td><td dir="ltr" style="text-align:center">'+esc(t.cur)+'</td><td style="text-align:center">'+t.items+'</td><td class="'+(best?'best':'')+'" style="white-space:nowrap;text-align:center">'+esc(stCurTxt(t.total,t.cur))+'</td><td>'+esc(t.ref||'')+'</td><td class="muted" style="font-size:12px">'+esc(t.parts.join(' + '))+'</td></tr>'}).join('')
+ const anyPartial=ts.some(t=>t.partial),anyGreen=Object.keys(green).length>0;
+ return '<div class="card"><h2>الإجماليات لكل مورد</h2><div class="scroll"><table><tr><th>المورد</th><th>العملة</th><th>البنود المسعّرة</th><th>الإجمالي</th><th>مرجع العرض</th><th>الحساب</th></tr>'
+ +ts.map((t,i)=>{
+  return '<tr><td>'+esc(t.sup)+'</td><td dir="ltr" style="text-align:center">'+esc(t.cur)+'</td><td style="text-align:center">'+t.items+'/'+t.totalItems+'</td><td class="'+(green[i]?'best':'')+'" style="white-space:nowrap;text-align:center">'+(t.items?esc(stCurTxt(t.total,t.cur)):'<span class="muted">مفيش سعر مقبول</span>')+(t.partial?' <span class="tag t-pend">جزئي</span>':'')+'</td><td>'+esc(t.ref||'')+'</td><td class="muted" style="font-size:12px">'+esc(t.parts.join(' + '))+(t.excluded?' · مستبعد '+t.excluded+' '+(t.excluded===1?'سطر':t.excluded===2?'سطرين':'سطور'):'')+'</td></tr>'}).join('')
  +'</table></div>'
+ +(anyGreen?'<p class="muted">الإجمالي الأقل معلّم بالأخضر، وبس بين الموردين اللي سعّروا كل بنود الطلب بنفس العملة (من غير السطور المستبعدة). الأسعار من غير شحن أو ضرائب إلا لو مكتوبة في ملاحظات المورد.</p>':'')
+ +(anyPartial?'<p class="muted">"جزئي" معناه إن المورد مش مسعّر كل بنود الطلب: الإجمالي ده مش بيدخل الترشيح ومش بيتقارن مع إجمالي كامل.</p>':'')
  +(multi?'<p class="muted">الطلب فيه أكتر من عملة: كل إجمالي بيتجمع في عملته زي ما اتكتبت، ومفيش تحويل بين العملات في الشيت ده.</p>':'')
- +(curs.length===1&&cntByCur[curs[0]]>1?'<p class="muted">الإجمالي الأقل معلّم بالأخضر. الأسعار من غير شحن أو ضرائب إلا لو مكتوبة في ملاحظات المورد.</p>':'')
+ +((!anyGreen&&!anyPartial&&!multi)?'<p class="muted">مفيش ترشيح: يا إما في تعادل في الإجمالي، يا إما مفيش أكتر من مورد واحد بنفس العملة سعّر كل البنود.</p>':'')
  +'</div>';
 }
 function tStat(){
  const r=R();if(!r)return '<div class="card">اختار طلب تسعير الأول من فوق.</div>';
  const st=stEnsure(r);const groups=stGroups(r);
  const head='<div class="card"><h2>شيت حالة الأسعار</h2>'
- +'<div class="note">الشيت بيتملي لوحده: سطر لكل مورد لكل بند من بنود الطلب، بالسعر ومرجع العرض ومدة التوريد والملاحظات اللي في عروض الموردين. عدّل أي خانة لو عايز - التعديل بيتحفظ ومش بيروح لو المصدر اتحدث، ودوس ↺ ترجع لقيمة المصدر. الأسعار بتتعرض زي ما اتكتبت في عملة كل عرض، ومفيش تحويل تلقائي.</div>'
+ +'<div class="note">الشيت بيتملي لوحده: سطر لكل مورد لكل بند من بنود الطلب، بالسعر ومرجع العرض ومدة التوريد والملاحظات اللي في عروض الموردين. عدّل أي خانة لو عايز - التعديل بيتحفظ ومش بيروح لو المصدر اتحدث، ودوس ↺ ترجع لقيمة المصدر. الأسعار بتتعرض زي ما اتكتبت في عملة كل عرض، ومفيش تحويل تلقائي. الإجمالي بيتعلّم "جزئي" لو المورد مش مسعّر كل بنود الطلب، والسطور غير المطابقة فنياً أو عروضها مرفوضة بتستبعد من المقارنة.</div>'
  +'<div class="row"><label style="width:100%">عنوان الشيت (زي ما هيطلع في ملف الإكسل)<input dir="auto" value="'+esc((st.title||''))+'" placeholder="'+esc(stTitle(r))+'" oninput="stSetTitle(this.value)"></label></div>'
  +'<div class="row" style="margin-top:8px"><button class="b g" onclick="stExport()">⬇ تصدير Excel</button><button class="b o" onclick="stResetAll()">↺ مسح كل التعديلات اليدوية</button><span id="stBadge" class="muted">'+stBadge(r)+'</span></div></div>';
  return head+stTable(r,groups)+'<div id="stTotals">'+stTotalsHtml(r,groups)+'</div>';
@@ -3596,7 +3613,7 @@ async function stXlsx(r,groups){
    if(i===0){ln[0]={v:it.no||'',s:3};ln[1]={v:stDesc(it),s:3};ln[2]={v:it.qty||'',s:3}}
    const rawU=String(rw.unit||'').trim();const nU=/^[\d.,\s]+$/.test(rawU)?stNum(rawU):null;
    const price=[String(rw.cur||'').trim().toUpperCase(),nU!=null?stFmt(nU):rawU].filter(Boolean).join(' ');
-   ln[3]={v:rw.sup||'',s:3};ln[4]={v:price,s:3};ln[5]={v:rw.ref||'',s:3};ln[6]={v:'',s:3};ln[7]={v:rw.lead||'',s:3};ln[8]={v:stEn(rw.note),s:3};ln[9]={v:'',s:3};
+   ln[3]={v:rw.sup||'',s:3};ln[4]={v:price,s:3};ln[5]={v:rw.ref||'',s:3};ln[6]={v:'',s:3};ln[7]={v:rw.lead||'',s:3};ln[8]={v:stEn(rw.note)+(stRej(rw)?' · excluded from comparison':''),s:3};ln[9]={v:'',s:3};
    rows.push(ln);
   });
   const end=start+n-1;
@@ -3606,7 +3623,7 @@ async function stXlsx(r,groups){
  if(ts.length){
   rows.push(blank());
   ts.forEach(t=>{const ln=blank();
-   ln[3]={v:t.sup,s:4};ln[4]={v:stCurTxt(t.total,t.cur),s:4};ln[5]={v:t.ref||'',s:3};ln[6]={v:'',s:3};ln[8]={v:stEn(t.parts.join(' + '))+' = '+stCurTxt(t.total,t.cur),s:3};ln[9]={v:'',s:3};
+   ln[3]={v:t.sup,s:4};ln[4]={v:(t.items?stCurTxt(t.total,t.cur):'no eligible price')+(t.partial?' (partial)':''),s:4};ln[5]={v:t.ref||'',s:3};ln[6]={v:'',s:3};ln[8]={v:(t.items?(stEn(t.parts.join(' + '))+' = '+stCurTxt(t.total,t.cur)):'')+(t.partial?' — partial '+t.items+'/'+t.totalItems:'')+(t.excluded?' — excluded '+t.excluded+' row(s)':''),s:3};ln[9]={v:'',s:3};
    rows.push(ln)});
  }
  const sd=rows.map((cells,ri)=>{
