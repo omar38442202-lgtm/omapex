@@ -1,6 +1,6 @@
 /* OM Apex service worker: offline shell for the hosted site.
    Network first (a new build shows up immediately), cache fallback when offline. */
-const V='omapex-202612071620';
+const V='omapex-202612072145';
 const SHELL=['./','./index.html','./manifest.json','./version.json','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(installSW())});
 self.addEventListener('activate',e=>{e.waitUntil(activateSW())});
