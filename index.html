@@ -1584,7 +1584,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612072145';
+const BUILD_ID='202612081652';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -3529,6 +3529,13 @@ function stIn(rw,f,w,dir){
  if(f==='note')return '<textarea dir="auto" title="'+esc(v)+'" style="min-height:44px;height:44px;width:'+(w||'100%')+'" oninput="stSet(\''+rw.itemId+'\',\''+rw.key+'\',\''+f+'\',this.value)">'+esc(v)+'</textarea>';
  return '<input '+(dir?'dir="'+dir+'"':'dir="auto"')+' title="'+esc(v)+'" style="width:'+(w||'100%')+'" value="'+esc(v)+'" oninput="stSet(\''+rw.itemId+'\',\''+rw.key+'\',\''+f+'\',this.value)">';
 }
+function stItemById(id){const r=R();return ((r&&r.items)||[]).find(x=>x.id===id)||null}
+function stSetItemQty(id,v){const it=stItemById(id);if(!it)return;let q=parseInt(String(v==null?'':v).replace(/[^\d]/g,''),10);if(!(q>0))q=1;it.qty=q;it.qflag=false;save();render()}
+function stSetItemDesc(id,v){const it=stItemById(id);if(!it)return;it.desc=String(v||'');save();render()}
+function stSetItemPn(id,v){const it=stItemById(id);if(!it)return;it.pn=String(v||'').trim();save();render()}
+function stQtyCell(it){return '<input type="number" min="1" step="1" dir="ltr" style="width:66px;text-align:center" value="'+esc(it.qty||1)+'" onchange="stSetItemQty(\''+it.id+'\',this.value)">'}
+function stDescCell(it){return '<textarea style="min-height:52px;width:100%" onchange="stSetItemDesc(\''+it.id+'\',this.value)">'+esc(stDesc(it))+'</textarea>'
+ +(it.pn?'<input dir="ltr" title="P/N" style="margin-top:3px;font-size:12px;width:100%" value="'+esc(it.pn)+'" onchange="stSetItemPn(\''+it.id+'\',this.value)">':'')}
 function stTable(r,groups){
  const any=groups.some(g=>(g.rows||[]).length);
  let h='<div class="card"><h2>البنود والعروض</h2>';
@@ -3537,13 +3544,13 @@ function stTable(r,groups){
  groups.forEach(g=>{
   const it=g.it;
   if(!(g.rows||[]).length){
-   h+='<tr><td style="text-align:center;font-weight:bold">'+esc(it.no||'')+'</td><td style="min-width:220px;white-space:pre-wrap">'+esc(stDesc(it))+'</td><td style="text-align:center">'+esc(it.qty||'')+'</td><td colspan="8" class="muted">مفيش عرض مورد على البند ده</td></tr>';
+   h+='<tr><td style="text-align:center;font-weight:bold">'+esc(it.no||'')+'</td><td style="min-width:220px;max-width:320px">'+stDescCell(it)+'</td><td style="text-align:center">'+stQtyCell(it)+'</td><td colspan="8" class="muted">مفيش عرض مورد على البند ده</td></tr>';
    return;
   }
   const n=g.rows.length;const best=stBest(g);
   g.rows.forEach((rw,i)=>{
    h+='<tr id="stR_'+rw.itemId+'_'+rw.key+'" class="'+(rw.manual?'stman':'')+(stRej(rw)?' strej':'')+'">';
-   if(i===0)h+='<td rowspan="'+n+'" style="text-align:center;font-weight:bold">'+esc(it.no||'')+'</td><td rowspan="'+n+'" style="min-width:200px;max-width:300px;white-space:pre-wrap">'+esc(stDesc(it))+'</td><td rowspan="'+n+'" style="text-align:center">'+esc(it.qty||'')+'</td>';
+   if(i===0)h+='<td rowspan="'+n+'" style="text-align:center;font-weight:bold">'+esc(it.no||'')+'</td><td rowspan="'+n+'" style="min-width:200px;max-width:320px">'+stDescCell(it)+'</td><td rowspan="'+n+'" style="text-align:center">'+stQtyCell(it)+'</td>';
    h+='<td>'+stIn(rw,'sup','170px')+'</td>'
     +'<td class="'+(best[rw.key]?'best':'')+'">'+stIn(rw,'unit','100px','ltr')+'</td>'
     +'<td>'+stIn(rw,'cur','64px','ltr')+'</td>'
