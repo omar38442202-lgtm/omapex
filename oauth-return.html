@@ -9,7 +9,7 @@ var p=new URLSearchParams();
 ['access_token','expires_in','state','error'].forEach(function(k){if(g(k))p.set(k,g(k))});
 try{history.replaceState(null,'',location.pathname)}catch(e){}
 if(!p.toString()){document.getElementById('m').textContent='الصفحة دي لازم تتفتح من تسجيل الدخول في تطبيق OM Apex.';return}
-var u='intent://oauth?'+p.toString()+'#Intent;scheme=omapex;package=com.omapex.app;end';
+var u='intent://oauth?'+p.toString()+'#Intent;scheme=omapex;end';
 var a=document.getElementById('a');a.href=u;a.style.display='inline-block';
 if(/Android/i.test(navigator.userAgent)){location.replace(u)}else{document.getElementById('m').textContent='افتح الصفحة دي من موبايل أندرويد عليه تطبيق OM Apex.'}
 })();
