@@ -1253,7 +1253,21 @@ async function synAuto(){if(SYN.busy||!DK||!synHosted()||!synMeta().cid)return;t
 /* pull on open: silent sign-in, then download if Drive is newer (asks first when local edits exist) */
 async function synOpenPull(){if(!DK||!synHosted()||!synMeta().cid)return;try{await synEnsure(false)}catch(e){synMsg('سجّل دخول جوجل (زرار ☁) عشان المزامنة التلقائية تشتغل.',true);return}await synPull(true);if(synMeta().dirty&&!SYN.busy)synPush(true)}
 function synLoadGIS(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>rej(new Error('مقدرتش أحمّل مكتبة جوجل. تأكد إن فيه إنترنت.'));document.head.appendChild(s)})}
-async function synSignIn(interactive){const m=synMeta();if(!m.cid)throw new Error('اكتب الـClient ID الأول (الإعدادات > مزامنة).');if(!synHosted())throw new Error('تسجيل دخول جوجل بيشتغل من لينك الموقع (https) بس، مش من الملف على الجهاز.');await synLoadGIS();
+/* v10: جوه تطبيق الأندرويد بنروح لكروم ونرجع بـdeep link (جوجل بترفض OAuth جوه WebView) */
+function omInApp(){return location.hostname==='appassets.androidplatform.net'}
+function omRedirectUri(){return 'https://omar38442202-lgtm.github.io/omapex/oauth-return.html'}
+function omAuthUrl(){const m=synMeta();if(!m.cid)throw new Error('اكتب الـClient ID الأول (الإعدادات > مزامنة).');
+ const st='om'+Math.random().toString(36).slice(2,10);try{sessionStorage.setItem('om_oauth_state',st)}catch(e){}
+ return 'https://accounts.google.com/o/oauth2/v2/auth?client_id='+encodeURIComponent(m.cid)
+  +'&redirect_uri='+encodeURIComponent(omRedirectUri())+'&response_type=token&scope='+encodeURIComponent(SYN_SCOPE)
+  +'&include_granted_scopes=true&prompt=select_account&state='+st}
+window.omStartGoogle=function(){try{location.href=omAuthUrl()}catch(e){synMsg(e.message,true)}};
+window.omAdoptToken=function(tok,exp){try{if(!tok)return false;
+ SYN.tok=tok;SYN.exp=Date.now()+((+exp||3600)-60)*1000;synBadge();synLearnEmail();synMsg('تم تسجيل الدخول لجوجل ✓',false);
+ setTimeout(function(){try{synPull(true)}catch(e){}},400);return true}catch(e){return false}};
+async function synSignIn(interactive){const m=synMeta();if(!m.cid)throw new Error('اكتب الـClient ID الأول (الإعدادات > مزامنة).');if(!synHosted())throw new Error('تسجيل دخول جوجل بيشتغل من لينك الموقع (https) بس، مش من الملف على الجهاز.');
+ if(omInApp()){if(interactive){location.href=omAuthUrl();return new Promise(function(){})}throw new Error('محتاج تسجيل دخول جوجل — دوس زرار ☁ سجّل دخول.');}
+ await synLoadGIS();
  return new Promise((res,rej)=>{SYN.tc=google.accounts.oauth2.initTokenClient({client_id:m.cid,scope:SYN_SCOPE,hint:m.email||undefined,login_hint:m.email||undefined,callback:r=>{if(r.error)return rej(new Error('جوجل رفض الدخول: '+(r.error_description||r.error)));SYN.tok=r.access_token;SYN.exp=Date.now()+((+r.expires_in||3600)-60)*1000;synBadge();synLearnEmail();res()},error_callback:e=>rej(new Error('اتقفلت نافذة الدخول أو اتمنعت (popup).'+(e&&e.type?' ('+e.type+')':'')))});SYN.tc.requestAccessToken({prompt:interactive?'':'none',hint:m.email||undefined,login_hint:m.email||undefined})})}
 async function synLearnEmail(){try{const r=await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+SYN.tok}});if(!r.ok)return;const j=await r.json();const e=j&&j.user&&j.user.emailAddress;if(e&&e!==synMeta().email)synSetMeta({email:e})}catch(e){}}
 async function synEnsure(interactive){if(SYN.tok&&Date.now()<SYN.exp)return;await synSignIn(interactive)}
@@ -1585,7 +1599,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612081825';
+const BUILD_ID='202612081840';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
