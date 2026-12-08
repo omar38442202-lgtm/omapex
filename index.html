@@ -430,9 +430,13 @@ function arText(t){const m=String(t||'').match(/[\u0621-\u064A]/g);return !!m&&m
 async function pdfPageCanvas(pg,sc){const vp=pg.getViewport({scale:sc});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;return c}
 async function inqRerenderHi(pi){/* إعادة رسم صفحة بدقة أعلى لما القراءة الأولى متبقاش موثوقة */
  if(!PDFDOC||!PAGES[pi]||!PAGES[pi].pg)return null;
- const cur=PAGES[pi].sc||2,sc=Math.min(3.6,cur*1.8);
- if(sc<=cur+0.2)return null;
- try{const pg=await PDFDOC.getPage(PAGES[pi].pg);const c=await pdfPageCanvas(pg,sc);const t=await ocrCanvas(c);
+ const cur=PAGES[pi].sc||2;
+ try{const pg=await PDFDOC.getPage(PAGES[pi].pg);
+  const v0=pg.getViewport({scale:1}),mx=Math.max(v0.width,v0.height),area=v0.width*v0.height;
+  const cap=Math.min(4200/mx,Math.sqrt(12000000/area));            /* سقف للذاكرة: أطول ضلع 4200px والمساحة 12 ميجابكسل */
+  const sc=Math.min(3.6,cur*1.8,Math.max(cur,cap));
+  if(sc<=cur+0.2)return null;
+  const c=await pdfPageCanvas(pg,sc);const t=await ocrCanvas(c);
   PAGES[pi]={c:c,d:LASTD,pg:PAGES[pi].pg,sc:sc};window.__hiRetry=(window.__hiRetry||0)+1;return t}catch(e){window.__hiErr=String(e&&e.message||e);return null}}async function ocrCanvas(c){const w=await getOcr();const r=await w.recognize(c);LASTD=r.data;LASTC=c;return r.data.text}
 
 /* ================= قارئ بنود الاستفسارات (نموذج Egyptalum F-054) =================
@@ -683,7 +687,7 @@ async function inqF054(){
 /* ===== أدوات هندسة الصفحة (أعمدة + RTL) ===== */
 const INQ_ARRE=/[\u0600-\u06FF]/;
 const TLBL=/(EURO(?:\s*1|\s*I)?\s*(?:CERTIFICATE|INVOICE)|EURO\s*1|EURO\s*I|CERTIFICATE\s*&?\s*INVOICE|INVOICE\s+CERTIFIED|CHAMBER\s+OF\s+COMMERCE|FREE\s*OF\s*DEMURRAGE|DELIVERY|PACKING|PAYMENT|BID\s*BOND|DELAY\s+IN(?:\s*DELIVERY)?|PRICE)\s*[:.\-]?\s*/i;
-function inqIsAr(ws){let ar=0,al=0;ws.forEach(w=>{for(const ch of w.t){if(INQ_ARRE.test(ch))ar++;if(/[A-Za-z0-9\u0600-\u06FF]/.test(ch))al++}});return al>0&&ar/al>0.25}
+function inqIsAr(ws){let ar=0,al=0;(ws||[]).forEach(w=>{const t=String(w&&(w.t!=null?w.t:w.text)||'');for(const ch of t){if(INQ_ARRE.test(ch))ar++;if(/[A-Za-z0-9\u0600-\u06FF]/.test(ch))al++}});return al>0&&ar/al>0.25}
 function inqDig(s){return String(s==null?'':s).replace(/[\u0660-\u0669]/g,c=>String(c.charCodeAt(0)-0x660)).replace(/[\u06F0-\u06F9]/g,c=>String(c.charCodeAt(0)-0x6F0))}
 function inqFlipW(ws,W){return ws.map(w=>({t:w.t,x0:W-w.x1,x1:W-w.x0,y0:w.y0,y1:w.y1}))}
 function inqLinesOf(ws){const L=[];ws.slice().sort((a,b)=>a.y0-b.y0||a.x0-b.x0).forEach(w=>{const c=L[L.length-1];
@@ -964,9 +968,7 @@ async function pdfText(f){pdfjsLib.GlobalWorkerOptions.workerSrc=blobUrl(srcText
   let txt=Object.keys(rows).map(Number).sort((a,b)=>b-a).map(y=>rows[y].sort((a,b)=>a[0]-b[0]).map(r=>r[1]).join('  ')).join('\n');
   if(txt.replace(/\s/g,'').length<30){
    const c=await pdfPageCanvas(pg,_sc);txt=await ocrCanvas(c);PAGES.push({c:c,d:LASTD,pg:n,sc:_sc});
-   /* صفحة عربية: نجرب دقة أعلى قبل أي تحليل، لو النتيجة أطول نعتمدها */
-   if(arText(txt)){const sc2=Math.min(3.6,_sc*1.8);if(sc2>_sc+0.2){const c2=await pdfPageCanvas(pg,sc2);const t2=await ocrCanvas(c2);
-    if(String(t2).replace(/\s/g,'').length>=String(txt).replace(/\s/g,'').length*0.9){txt=t2;PAGES[PAGES.length-1]={c:c2,d:LASTD,pg:n,sc:sc2}}}}
+
   }
   all+=txt+'\n'}
  return all}
@@ -2181,7 +2183,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612081955';
+const BUILD_ID='202612082000';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
