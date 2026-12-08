@@ -923,11 +923,12 @@ function inqBuild(rows){
   const desc=lines.map(l=>l.replace(/\s{2,}/g,' ').replace(/^[|_\-\s]+|[|_\-\s]+$/g,'').trim()).filter(Boolean).join('\n');
   if(!pn){const pm=desc.replace(/\s+/g,' ').match(/\bR\s?(\d{9})\b/);if(pm){pn='R'+pm[1];pnOk=true}}
   if(!desc&&!pn)return;
-  const q=inqQty(b.q);
+  const q=inqQty(b.q),qok=!!(q&&q.q>0);
   const nt=notes.slice();
   if(pnRaw&&pn!==pnRaw)nt.push('OCR: '+pnRaw);
   if(pn&&!pnOk)nt.push('P/N يحتاج مراجعة');
-  out.push({id:uid(),no:b.no||String(idx+1),desc,pn,dwg,qty:q?q.q:1,unit:q?q.u:'',qflag:!q,qok:!!q,pnflag:!!pn&&!pnOk,note:nt.join(' · ')});
+  if(q&&!qok)nt.push('الكمية مش مقروءة ('+String(b.q||'').trim()+') — راجعها');
+  out.push({id:uid(),no:b.no||String(idx+1),desc,pn,dwg,qty:qok?q.q:1,unit:qok?(q.u||''):'',qflag:!qok,qok:qok,pnflag:!!pn&&!pnOk,note:nt.join(' · ')});
  });
  return out;
 }
@@ -2192,7 +2193,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612082015';
+const BUILD_ID='202612082030';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
