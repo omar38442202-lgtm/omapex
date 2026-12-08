@@ -1612,19 +1612,65 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612081855';
+const BUILD_ID='202612081945';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
-let UPD={shown:false,v:null};
-async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
- try{const r=await fetch('version.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j||!j.v||String(j.v)===BUILD_ID)return;UPD.shown=true;UPD.v=j.v;updShow(j)}catch(e){}}
-function updShow(j){const d=document.createElement('div');d.id='updbar';d.dir='rtl';d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9998;background:#1f4e79;color:#fff;padding:10px 14px;font-size:14px;box-shadow:0 2px 10px #0006';
- const notes=(j.notes||[]).map(n=>'<li>'+esc(n)+'</li>').join('');
- d.innerHTML=`<b>فيه نسخة جديدة من البرنامج.</b> <button class="b g s" onclick="updGo()">حدّث دلوقتي</button> <button class="b o s" onclick="document.getElementById('updbar').remove();UPD.shown=false;UPD.snooze=Date.now()+20*60*1000">بعدين</button> <a href="#" style="color:#ffd966;margin-inline-start:8px" onclick="document.getElementById('updmore').style.display='block';return false">إيه الجديد وإزاي أحدّث</a><div id="updmore" style="display:none;margin-top:8px;font-size:13px"><ul style="margin:4px 18px 6px 0;padding:0">${notes}</ul>الزرار بيحفظ شغلك الأول (وبيرفعه على جوجل درايف لو المزامنة شغالة) وبعدين بيحمّل النسخة الجديدة. بياناتك على الجهاز متتمسحش. لو الصفحة فضلت قديمة: اضغط Ctrl+Shift+R (على الموبايل: اقفل التاب وافتحه تاني من اللينك). <b>متمسحش "بيانات الموقع" من المتصفح</b> لأنها فيها بياناتك المحلية.</div>`;document.body.appendChild(d)}
-async function updGo(){const b=document.querySelector('#updbar .b.g');if(b){b.disabled=true;b.textContent='بيحفظ...'}
+const UPD_KEY='om_upd_done';
+const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
+function updSeen(){try{return localStorage.getItem(UPD_KEY)||''}catch(e){return ''}}
+function updMark(v){try{localStorage.setItem(UPD_KEY,String(v))}catch(e){}}
+let UPD={shown:false,v:null,busy:false};
+async function updCheck(){
+ if(UPD.busy||BUILD_ID.indexOf('@@')===0||!synHosted())return;
+ try{
+  const r=await fetch('version.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  const j=await r.json();if(!j||!j.v)return;
+  const nv=updNum(j.v),cur=updNum(BUILD_ID);
+  let tried='';try{tried=sessionStorage.getItem('om_upd_try')||''}catch(e){}
+  if(tried&&+updNum(tried)>+cur){try{sessionStorage.removeItem('om_upd_try')}catch(e){}
+   UPD.v=String(tried);updShow(j);updFail('اتحمّلت النسخة '+tried+' لكن الصفحة لسه شغالة على '+BUILD_ID+'. اقفل التطبيق وافتحه تاني.');return}
+  if(!nv||(cur&&+nv<=+cur)){updHide();return}
+  if(updSeen()===String(j.v)){updHide();return}
+  UPD.v=String(j.v);updShow(j);
+ }catch(e){}
+}
+function updHide(){const d=document.getElementById('updbar');if(d)d.remove();const m=document.getElementById('updmore');if(m)m.remove();UPD.shown=false}
+function updShow(j){
+ if(document.getElementById('updbar'))return;
+ const d=document.createElement('div');d.id='updbar';d.dir='rtl';
+ d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9998;background:#1f4e79;color:#fff;font-size:13px;line-height:32px;height:32px;padding:0 10px;display:flex;align-items:center;gap:10px;box-shadow:0 1px 6px #0004;overflow:hidden;white-space:nowrap';
+ d.innerHTML='<span style="overflow:hidden;text-overflow:ellipsis;flex:1 1 auto">نسخة جديدة '+esc(String(j.v||''))+'</span>'+
+  '<a href="#" style="color:#ffd966;text-decoration:none;flex:0 0 auto" onclick="updMore();return false">إيه الجديد</a>'+
+  '<button class="b g s" style="flex:0 0 auto" onclick="updGo()">تحديث</button>'+
+  '<a href="#" title="إخفاء" style="color:#fff;text-decoration:none;flex:0 0 auto;padding:0 4px;font-size:16px" onclick="updDismiss();return false">×</a>';
+ document.body.appendChild(d);
+ const m=document.createElement('div');m.id='updmore';m.dir='rtl';
+ m.style.cssText='position:fixed;top:32px;left:0;right:0;z-index:9997;background:#173c5c;color:#fff;font-size:12px;padding:8px 12px;display:none;max-height:45vh;overflow:auto;box-shadow:0 2px 8px #0005';
+ m.innerHTML='<ul style="margin:2px 16px 6px 0;padding:0">'+((j.notes||[]).map(n=>'<li>'+esc(n)+'</li>').join(''))+'</ul>'+
+  'التحديث بيحفظ شغلك الأول، وبعدين بيحمّل النسخة الجديدة. بياناتك على الجهاز متتمسحش.';
+ document.body.appendChild(m);
+ UPD.shown=true;
+}
+function updMore(){const m=document.getElementById('updmore');if(m)m.style.display=(m.style.display==='block'?'none':'block')}
+function updDismiss(){updMark(UPD.v||'');updHide()}
+function updStatus(t){const d=document.getElementById('updbar');if(!d)return;const s=d.querySelector('span');if(s)s.textContent=t}
+function updFail(t){const d=document.getElementById('updbar');if(!d)return;UPD.busy=false;
+ d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9998;background:#8a2b2b;color:#fff;font-size:13px;padding:6px 10px;display:flex;align-items:center;gap:10px;box-shadow:0 1px 6px #0004';
+ d.innerHTML='<span style="flex:1 1 auto;white-space:normal;line-height:1.45">التحديث مكملش: '+esc(String(t||''))+'</span>'+
+  '<a href="#" style="color:#ffd966;text-decoration:none;flex:0 0 auto" onclick="updGo();return false">جرّب تاني</a>'+
+  '<a href="#" style="color:#fff;text-decoration:none;flex:0 0 auto;padding:0 4px;font-size:16px" onclick="updDismiss();return false">×</a>'}
+async function updGo(){
+ if(UPD.busy)return;UPD.busy=true;
+ const b=document.querySelector('#updbar .b.g');if(b){b.disabled=true;b.textContent='…'}
+ try{sessionStorage.setItem('om_upd_try',String(UPD.v||''))}catch(e){}
+ updStatus('بيحفظ شغلك…');
  try{await flush();if(typeof synMeta==='function'&&synMeta().cid&&synMeta().dirty&&SYN.tok&&Date.now()<SYN.exp){await Promise.race([synPush(false),new Promise(r=>setTimeout(r,8000))])}}catch(e){}
+ updStatus('بيمسح الكاش…');
  try{if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch(e){}
  try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}}catch(e){}
- location.replace(location.pathname+'?v='+encodeURIComponent(UPD.v||Date.now()))}
+ updStatus('بيعيد التحميل…');
+ setTimeout(()=>{try{location.replace(location.pathname+'?v='+encodeURIComponent(UPD.v||Date.now()))}catch(e){updFail('مش قادر يعيد تحميل الصفحة ('+(e&&e.message||e)+')')}},300);
+ setTimeout(()=>{if(!document.hidden)updFail('الصفحة ما اتعملهاش تحميل من جديد، فممكن تكون النسخة القديمة لسه في الكاش. اقفل التطبيق وافتحه تاني.')},12000);
+}
 /* schedule at load, not inside synInit: the update check must run even before login/pack import */
 setTimeout(updCheck,4000);setInterval(updCheck,10*60*1000);window.addEventListener('focus',updCheck);window.addEventListener('online',updCheck);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck()});
 
