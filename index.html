@@ -425,7 +425,15 @@ async function getOcr(){const L=getOL();if(OCRW&&OCRL===L)return OCRW;if(OCRW){t
  await OCRW.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return OCRW}
 async function imgCanvas(src,w0,h0,draw){const sc=Math.min(Math.max(2200/w0,1),4);const c=document.createElement('canvas');c.width=Math.round(w0*sc);c.height=Math.round(h0*sc);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);draw(x,c.width,c.height);
  const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const g=0.3*p[i]+0.59*p[i+1]+0.11*p[i+2];p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);return c}
-let LASTC=null,LASTD=null,PAGES=[];async function ocrCanvas(c){const w=await getOcr();const r=await w.recognize(c);LASTD=r.data;LASTC=c;return r.data.text}
+let LASTC=null,LASTD=null,PAGES=[],PDFDOC=null;
+function arText(t){const m=String(t||'').match(/[\u0621-\u064A]/g);return !!m&&m.length>=Math.max(10,String(t||'').replace(/\s/g,'').length*0.2)}
+async function pdfPageCanvas(pg,sc){const vp=pg.getViewport({scale:sc});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;return c}
+async function inqRerenderHi(pi){/* إعادة رسم صفحة بدقة أعلى لما القراءة الأولى متبقاش موثوقة */
+ if(!PDFDOC||!PAGES[pi]||!PAGES[pi].pg)return null;
+ const cur=PAGES[pi].sc||2,sc=Math.min(3.6,cur*1.8);
+ if(sc<=cur+0.2)return null;
+ try{const pg=await PDFDOC.getPage(PAGES[pi].pg);const c=await pdfPageCanvas(pg,sc);const t=await ocrCanvas(c);
+  PAGES[pi]={c:c,d:LASTD,pg:PAGES[pi].pg,sc:sc};window.__hiRetry=(window.__hiRetry||0)+1;return t}catch(e){window.__hiErr=String(e&&e.message||e);return null}}async function ocrCanvas(c){const w=await getOcr();const r=await w.recognize(c);LASTD=r.data;LASTC=c;return r.data.text}
 
 /* ================= قارئ بنود الاستفسارات (نموذج Egyptalum F-054) =================
    الهدف: بنود بس (الصفوف المرقّمة تحت NO.) + الكميات من عمود QTY + بنود الوصف الملتصقة
@@ -845,22 +853,38 @@ async function inqFromGeom(depth){
 /* كل صفحات الملف: نجرب الهندسة على كل صفحة وناخد الصفحة اللي فيها بنود */
 async function inqFromGeomPages(){
  const pgs=(PAGES&&PAGES.length>1)?PAGES.slice():null;
- if(!pgs){const g0=await inqFromGeom();window.__lastGeom=g0?{n:(g0.items||[]).length,dbg:g0.dbg,items:(g0.items||[]).map(i=>[i.no,i.qty,(i.desc||'').slice(0,30)])}:null;return g0}
+ const _dbg=g=>{window.__lastGeom=g?{n:(g.items||[]).length,dbg:g.dbg,items:(g.items||[]).map(i=>[i.no,i.qty,(i.desc||'').slice(0,30)])}:null};
+ if(!pgs){
+  const g0=await inqFromGeom();
+  /* صفحة واحدة: لو مفيش علامة نهاية للجدول نجرب دقة أعلى مرة واحدة */
+  if(g0&&g0.dbg&&g0.dbg.noStop&&PAGES[0]&&PAGES[0].pg){
+   const t=await inqRerenderHi(0);
+   if(t){LASTC=PAGES[0].c;LASTD=PAGES[0].d;let g2=null;try{g2=await inqFromGeom()}catch(e){}
+    if(g2&&g2.items&&g2.items.length)g0=g2}
+  }
+  _dbg(g0);return g0}
  const keepC=LASTC,keepD=LASTD;
- let best=null,bestCl=[],bestFront=null;
+ let best=null,bestCl=[],bestFront=null,bestPi=-1,bestFrontPi=-1;
  for(let pi=0;pi<pgs.length;pi++){
   const p=pgs[pi];
   LASTC=p.c;LASTD=p.d;
   let g=null;try{g=await inqFromGeom()}catch(e){}
   if(g&&g.items&&g.items.length){
-   if(pi<2&&(!bestFront||g.items.length>bestFront.items.length))bestFront=g;
-   if(!best||g.items.length>best.items.length)best=g;
+   if(pi<2&&(!bestFront||g.items.length>bestFront.items.length)){bestFront=g;bestFrontPi=pi}
+   if(!best||g.items.length>best.items.length){best=g;bestPi=pi}
   }
   if(g&&g.clauses&&g.clauses.length>bestCl.length)bestCl=g.clauses;
  }
- if(bestFront&&(!best||bestFront.items.length*2>=best.items.length))best=bestFront;
+ if(bestFront&&(!best||bestFront.items.length*2>=best.items.length)){best=bestFront;bestPi=bestFrontPi}
+ /* دقة أعلى: صفحة عربية، أو جدول من غير علامة نهاية، أو مفيش بنود خالص */
+ const needHi=bestPi>=0&&(!best||!(best.items&&best.items.length)||(best.dbg&&best.dbg.noStop)||(best.cols&&best.cols.rtl));
+ if(needHi&&PAGES[bestPi]&&PAGES[bestPi].pg){
+  const t=await inqRerenderHi(bestPi);
+  if(t){LASTC=PAGES[bestPi].c;LASTD=PAGES[bestPi].d;let g2=null;try{g2=await inqFromGeom()}catch(e){}
+   if(g2&&g2.items&&g2.items.length)best=g2;else if(!best)best=g2||best}
+ }
  LASTC=keepC;LASTD=keepD;
- window.__lastGeom=best?{n:(best.items||[]).length,dbg:best.dbg,items:(best.items||[]).map(i=>[i.no,i.qty,(i.desc||'').slice(0,30)])}:null;
+ _dbg(best);
  if(!best)return bestCl.length?{items:[],clauses:bestCl,review:true,reason:'مالقيتش جدول بنود في أي صفحة'}:null;
  if(best.cols&&best.cols.rtl&&best.dbg&&best.dbg.noStop){
   /* صفحة عربية من غير علامة نهاية للجدول: أرقام البنود/الكميات بتطلع من نص الشروط = غير موثوقة */
@@ -930,7 +954,7 @@ async function qtyPass(items){if(!LASTC||!LASTD)return;try{const w=await getOcr(
  const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const v=p[i]<150?0:255;p[i]=p[i+1]=p[i+2]=v}x.putImageData(d,0,0);
  await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789'});const t=(await w.recognize(c)).data.text;await w.setParameters({tessedit_char_whitelist:''});
  const nums=t.split(/\s+/).filter(s=>/^\d{1,5}$/.test(s));if(nums.length===items.length){items.forEach((it,i)=>{it.qty=+nums[i];it.qok=true;it.qflag=false})}}catch(e){}}
-async function pdfText(f){pdfjsLib.GlobalWorkerOptions.workerSrc=blobUrl(srcText('pdf-worker'));const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let all='';
+async function pdfText(f){pdfjsLib.GlobalWorkerOptions.workerSrc=blobUrl(srcText('pdf-worker'));const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;PDFDOC=doc;let all='';
  const _t0=Date.now();
  const _maxP=doc.numPages>3?4:10,_sc=doc.numPages>3?2:3;
  for(let n=1;n<=Math.min(doc.numPages,_maxP);n++){
@@ -938,7 +962,12 @@ async function pdfText(f){pdfjsLib.GlobalWorkerOptions.workerSrc=blobUrl(srcText
   toast('PDF صفحة '+n+' من '+doc.numPages);const pg=await doc.getPage(n);const tc=await pg.getTextContent();const rows={};
   tc.items.forEach(it=>{const y=Math.round(it.transform[5]/3);(rows[y]=rows[y]||[]).push([it.transform[4],it.str])});
   let txt=Object.keys(rows).map(Number).sort((a,b)=>b-a).map(y=>rows[y].sort((a,b)=>a[0]-b[0]).map(r=>r[1]).join('  ')).join('\n');
-  if(txt.replace(/\s/g,'').length<30){const vp=pg.getViewport({scale:_sc});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;txt=await ocrCanvas(c);PAGES.push({c:c,d:LASTD})}
+  if(txt.replace(/\s/g,'').length<30){
+   const c=await pdfPageCanvas(pg,_sc);txt=await ocrCanvas(c);PAGES.push({c:c,d:LASTD,pg:n,sc:_sc});
+   /* صفحة عربية: نجرب دقة أعلى قبل أي تحليل، لو النتيجة أطول نعتمدها */
+   if(arText(txt)){const sc2=Math.min(3.6,_sc*1.8);if(sc2>_sc+0.2){const c2=await pdfPageCanvas(pg,sc2);const t2=await ocrCanvas(c2);
+    if(String(t2).replace(/\s/g,'').length>=String(txt).replace(/\s/g,'').length*0.9){txt=t2;PAGES[PAGES.length-1]={c:c2,d:LASTD,pg:n,sc:sc2}}}}
+  }
   all+=txt+'\n'}
  return all}
 function loadImg(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f);const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('المتصفح مش قادر يفتح الصورة دي ('+f.name+'). لو HEIC حوّلها JPG أو صوّرها تاني'));im.src=u})}
