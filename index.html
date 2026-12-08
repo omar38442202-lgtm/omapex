@@ -425,7 +425,7 @@ async function qtyPass(items){if(!LASTC||!LASTD)return;try{const w=await getOcr(
  if(!hd||!en)return;const W=LASTC.width,y0=hd.bbox.y1,y1=en.bbox.y0,x0=Math.round(W*0.86);const cw=W-x0,ch=y1-y0;if(ch<20)return;
  const c=document.createElement('canvas');const k=2;c.width=cw*k+80;c.height=ch*k+80;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(LASTC,x0,y0,cw,ch,40,40,cw*k,ch*k);
  const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const v=p[i]<150?0:255;p[i]=p[i+1]=p[i+2]=v}x.putImageData(d,0,0);
- await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789'});const t=(await w.recognize(c)).data.text;await w.setParameters({tessedit_char_whitelist:''});
+ await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789'});const t=(await w.recognize(c)).data.text;await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'});
  const nums=t.split(/\s+/).filter(s=>/^\d{1,5}$/.test(s));if(nums.length===items.length){items.forEach((it,i)=>{it.qty=+nums[i];it.qok=true;it.qflag=false})}}catch(e){}}
 async function pdfText(f){pdfjsLib.GlobalWorkerOptions.workerSrc=blobUrl(srcText('pdf-worker'));const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let all='';
  for(let n=1;n<=Math.min(doc.numPages,10);n++){toast('PDF صفحة '+n+' من '+doc.numPages);const pg=await doc.getPage(n);const tc=await pg.getTextContent();const rows={};
