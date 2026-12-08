@@ -124,7 +124,7 @@ body.dark tr.stman td input{background:#2a2410}
 <header><h1><span style="display:inline-flex;align-items:center;gap:10px;direction:ltr"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImdDIiB4MT0iMCIgeTE9IjEiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMGY3NjZlIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjJkM2VlIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNDgiIGZpbGw9InVybCgjZ0MpIi8+PHBvbHlsaW5lIHBvaW50cz0iMjQsNzIgNTAsMjQgNzYsNzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIzOCw3MiA1MCw1MiA2Miw3MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGIzYjRhIiBzdHJva2Utb3BhY2l0eT0iLjU1IiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMjQiIHI9IjYiIGZpbGw9IiNmZGU2OGEiLz48L3N2Zz4=" width="38" height="38" alt="OM Apex" style="display:block"><span style="font-family:Segoe UI,DejaVu Sans,Arial;font-size:24px;letter-spacing:5px;line-height:1;direction:ltr;unicode-bidi:isolate;white-space:nowrap"><span style="font-weight:300;color:#fff">OM</span> <span style="font-weight:800;color:#67e8f9">APEX</span></span></span></h1>
 <label style="color:#fff">طلب التسعير الحالي<select id="cur" onchange="setCur(this.value)"></select></label>
 <button class="b g" onclick="newRfq()">+ طلب تسعير جديد</button>
-<span class="muted" style="color:#cfe0f0" id="saved"></span><span id="who" class="muted" style="color:#cfe0f0"></span><button class="b o s" onclick="lockNow()" title="قفل البرنامج">🔒 قفل</button></header>
+<span class="muted" style="color:#cfe0f0" id="saved"></span><span id="who" class="muted" style="color:#cfe0f0"></span><span id="olng"></span><button class="b o s" onclick="lockNow()" title="قفل البرنامج">🔒 قفل</button></header>
 <nav id="nav"></nav>
 <main id="main"></main>
 <div id="sfhost" style="display:none;padding:16px;max-width:1500px;margin:auto"></div>
@@ -201,8 +201,7 @@ function newRfq(){const r={id:uid(),no:'',client:'',clientShort:'',date:todayStr
 function setCur(id){S.cur=id;save();render()}
 function delRfq(){if(R()&&confirm('حذف طلب التسعير ده بكل عروضه؟')){S.rfqs=S.rfqs.filter(r=>r.id!==S.cur);S.cur=S.rfqs[0]?S.rfqs[0].id:null;save();render()}}
 const TABS=[['rfq','طلبات التسعير'],['quotes','عروض الموردين'],['cmp','المقارنة والترشيح'],['tech','العرض الفني'],['fin','العرض المالي'],['sf','قاعدة الموردين (إيميلات)'],['set','إعدادات ونسخة احتياطية']];
-function render(){
- const sel=document.getElementById('cur');sel.innerHTML=S.rfqs.map(r=>`<option value="${r.id}" ${r.id===S.cur?'selected':''}>${esc(r.no||'بدون رقم')} - ${esc(r.subject||r.client||'')}</option>`).join('')||'<option>لا توجد طلبات</option>';
+function render(){  try{paintLangPill()}catch(e){}  const sel=document.getElementById('cur');sel.innerHTML=S.rfqs.map(r=>`<option value="${r.id}" ${r.id===S.cur?'selected':''}>${esc(r.no||'بدون رقم')} - ${esc(r.subject||r.client||'')}</option>`).join('')||'<option>لا توجد طلبات</option>';
  document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="S.tab='${t[0]}';save();render()">${t[1]}</button>`).join('');
  const m=document.getElementById('main');
  document.getElementById('sfhost').style.display=S.tab==='sf'?'block':'none';if(S.tab==='sf'){m.innerHTML='';mountSF();return}
@@ -346,7 +345,12 @@ async function makeXlsx(rows){const z=new JSZip();const colL=n=>{let s='';n++;wh
  z.file('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
  z.file('xl/worksheets/sheet1.xml','<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+sh+'</sheetData></worksheet>');
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
-function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function dl(blob,name){
+ /* جوه تطبيق أندرويد مفيش تحميل من المتصفح: بنبعت الملف للجسر بتاع التطبيق يحفظه في Downloads */
+ if(window.OmSave&&OmSave.save){
+  try{const fr=new FileReader();fr.onload=()=>{try{const b=String(fr.result||'').split(',')[1]||'';OmSave.save(name,blob.type||'application/octet-stream',b)}catch(e){toast('مش قادر أحفظ الملف: '+(e&&e.message||e));setTimeout(()=>toast(''),7000)}};fr.onerror=()=>{toast('مش قادر أقرا الملف اللي اتولد');setTimeout(()=>toast(''),7000)};fr.readAsDataURL(blob);return}catch(e){}
+ }
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function exportCmp(){const r=R();const {res}=analyse(r);const rows=[['Supplier','Country','Currency','Incoterm','Lead','Validity','Payment',...r.items.map(i=>'Item '+i.no+' ('+S.baseCur+')'),'Total '+S.baseCur,'Technical']];
  res.forEach(x=>rows.push([x.q.supplier,x.q.country,x.q.currency,x.q.incoterm,x.q.lead,x.q.validity,x.q.payment||'',...r.items.map(i=>{const v=x.per[i.id];return v==null||isNaN(v)?'':+v.toFixed(4)}),x.cov&&!x.miss?+x.tot.toFixed(2):'',x.status]));
  dl(await makeXlsx(rows),'comparison_'+(r.no||'rfq').replace(/[^\w\-]/g,'_')+'.xlsx')}
@@ -1436,7 +1440,11 @@ async function renderDoc(blob,el){el.innerHTML='';await docx.renderAsync(blob,el
 async function printDoc(blob,title){let root=document.getElementById('printroot');if(!root){root=document.createElement('div');root.id='printroot';document.body.appendChild(root)}
  toast('بيجهز الـPDF التقريبي... في نافذة الطباعة اختار Save as PDF');try{await renderDoc(blob,root)}catch(e){toast('');return alert('تعذر تجهيز الـPDF: '+e.message)}
  const old=document.title;document.title=title;document.body.classList.add('printing');toast('');
- const done=()=>{document.body.classList.remove('printing');document.title=old;root.innerHTML='';window.removeEventListener('afterprint',done)};window.addEventListener('afterprint',done);setTimeout(()=>window.print(),150)}
+ const done=()=>{document.body.classList.remove('printing');document.title=old;root.innerHTML='';window.removeEventListener('afterprint',done)};window.addEventListener('afterprint',done);
+ if(window.OmSave&&OmSave.print){ /* في WebView الطباعة من المتصفح مابتعملش حاجة: نافذة طباعة أندرويد وفيها «حفظ كـ PDF» */
+  toast('اختار «حفظ كـ PDF» من نافذة الطباعة');
+  setTimeout(()=>{try{OmSave.print()}catch(e){toast('الطباعة مش متاحة على الجهاز ده — نزّل Word واعمله Save as PDF');setTimeout(()=>toast(''),8000)}setTimeout(done,60000)},200);return}
+ setTimeout(()=>window.print(),150)}
 let PVT=null;
 async function techPreview(){const e=document.getElementById('pvbox');if(!e)return;e.innerHTML='<div class="muted">بيجهز المعاينة...</div>';try{const b=await buildTech(R());const box=document.createElement('div');await renderDoc(b,box);e.innerHTML='';e.appendChild(box)}catch(err){e.innerHTML='<div class="note">تعذر المعاينة: '+esc(err.message)+'</div>'}}
 function techQ(r){const id=r.techSup;return id?((r.quotes||[]).find(q=>q.id===id)||null):null}
@@ -1451,8 +1459,7 @@ function techFromSup(){const r=R();const q=techQ(r);if(!q)return;let n=0;r.items
 function techFromRfq(){const r=R();r.techSup='';r.items.forEach(it=>{it.tdesc=null;it.tqty=''});save();render();toast('رجعت لوصف الطلب، والكمية فاضية')}
 function tf(k,label,w,ta){return `<label style="width:${w}">${label}<${ta?'textarea':'input'} dir="ltr" ${ta?'':'value="'+esc(T(k))+'"'} oninput="R().tech.${k}=this.value;save()">${ta?esc(T(k)):''}</${ta?'textarea':'input'}></label>`}
 function compSel(onchange,val){return `<label style="width:230px">الشركة (الهيدر والختم والموقّع)<select onchange="${onchange}">${PIDS().map(p=>`<option value="${p}" ${val===p?'selected':''}>${PDEF[p].label}</option>`).join('')}</select></label>`}
-function tTech(){const r=R();const pid=rpid(r);return `<div class="card"><h2>إصدار العرض الفني</h2><div class="row">${compSel("R().company=this.value;if(R().tech)R().tech={};save();render()",pid)}${langBox()}
-<button class="b g" onclick="issueTech()">تنزيل Word</button><button class="b" onclick="issueTechPdf()">PDF تقريبي (من المتصفح)</button><button class="b o" onclick="techPreview()">تحديث المعاينة</button></div>
+function tTech(){const r=R();const pid=rpid(r);return `<div class="card"><h2>إصدار العرض الفني</h2><div class="row">${compSel("R().company=this.value;if(R().tech)R().tech={};save();render()",pid)}<button class="b g" onclick="issueTech()">تنزيل Word</button><button class="b" onclick="issueTechPdf()">PDF تقريبي (من المتصفح)</button><button class="b o" onclick="techPreview()">تحديث المعاينة</button></div>
 <p class="muted">بيطلع ملف docx بنفس قالب الشركة المختارة (الهيدر والفوتر والختم والتوقيع). <b>للـPDF الرسمي:</b> نزّل الـWord وافتحه في Microsoft Word واعمل Save as PDF (ده الأدق 100%). زرار "PDF تقريبي" بيطبع معاينة من المتصفح (نافذة الطباعة > Save as PDF) والترتيب فيه بيختلف عن الـWord (اتجاه العربي/الإنجليزي، الهيدر، ترتيب الأعمدة): استخدمه للمراجعة السريعة بس، ومتبعتوش للعميل من غير ما تراجعه. تعديل القالب نفسه (الختم، الهيدر، الموقّع) من تبويب "قوالب الشركات".</p>
 <div class="note">بيانات الغلاف (العميل والرقم والموضوع) من تبويب طلبات التسعير. <b>تاريخ العرض الفني</b> خانته تحت: لو سبتها فاضية بياخد تاريخ يوم التنزيل (النهارده).</div>
 <div class="row">${supSelTech(r)}<label style="width:170px">تاريخ العرض الفني<input dir="ltr" placeholder="${esc(todayStr())}" value="${esc(r.tdate||'')}" onchange="R().tdate=this.value.trim();save();render()"></label><button class="b o s" onclick="techFromSup()">تعبئة الوصف والكمية من العرض</button><button class="b s" onclick="techFromRfq()">مسح والرجوع للطلب</button></div>
@@ -1534,7 +1541,7 @@ function tFin(){const r=R();const {res}=analyse(r);const F=finTotals(r);const pi
 <label>الشحن (Incoterm)<select onchange="R().incoterm=this.value;save();render()">${INCOT.map(x=>`<option value="${x[0]}" ${incot(r)===x[0]?'selected':''}>${x[0]} — ${esc(x[1])}</option>`).join('')}<option value="NONE" ${r.incoterm==='NONE'?'selected':''}>بدون — من غير سطر شحن</option></select></label></div>
 <p class="muted" style="margin-top:4px">${r.incoterm==='NONE'?'بدون: مش هيتحط سطر شحن في العروض.':esc(incotX(r)[0])+': '+esc(incotX(r)[3])} <details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--ac,#2a7)">كل الشروط وشرحها</summary><div style="direction:rtl;text-align:right;margin-top:6px">${INCOT.map(x=>`<div style="margin-bottom:4px"><b>${x[0]}</b> — ${esc(x[1])}: ${esc(x[3])}</div>`).join('')}</div></details></p>
 <p class="muted">لو العرض بعملة غير عملة الأساس (${esc(S.baseCur)}) اكتب العملة الصحيحة هنا بعد ما تتأكد إن الأسعار محوّلة بسعر الصرف اللي في الإعدادات.</p>
-<div class="row">${langBox()}<button class="b g" onclick="issueFin()">تنزيل Word</button><button class="b" onclick="issueFinPdf()">PDF تقريبي (من المتصفح)</button><button class="b o" onclick="finPreview()">معاينة</button></div>
+<div class="row"><button class="b g" onclick="issueFin()">تنزيل Word</button><button class="b" onclick="issueFinPdf()">PDF تقريبي (من المتصفح)</button><button class="b o" onclick="finPreview()">معاينة</button></div>
 <div class="scroll"><table style="margin-top:10px"><tr><th>م</th><th>الوصف</th><th>الكمية</th><th>تكلفة الوحدة</th><th>سعر البيع للوحدة (قابل للتعديل)</th><th>الإجمالي</th></tr>${r.items.map((it,i)=>{const c=F.x&&F.x.per[it.id];return `<tr><td style="width:70px"><input value="${esc(it.no)}" oninput="R().items[${i}].no=this.value;save()"></td><td>${esc(it.desc)}</td><td>${esc(it.qty)}</td><td>${c==null||isNaN(c)?'-':c.toFixed(2)}</td><td style="width:140px"><input value="${esc(((r.finP||{})[it.id]!=null)?r.finP[it.id]:(isNaN(F.rows[i].up)?'':F.rows[i].up.toFixed(2)))}" oninput="(R().finP=R().finP||{})['${it.id}']=this.value;save()" onchange="render()"></td><td>${f2(F.rows[i].tt)||'-'}</td></tr>`}).join('')}<tr><td colspan="5"><b>الإجمالي</b></td><td><b>${f2(F.tot)}</b></td></tr>${F.vatMode==='add'?`<tr><td colspan="5">ضريبة القيمة المضافة (${F.vatPc}%)</td><td>${f2(F.vatAmt)}</td></tr><tr><td colspan="5"><b>الإجمالي شامل الضريبة</b></td><td><b>${f2(F.grand)}</b></td></tr>`:''}</table></div>
 <p class="muted">التكلفة لا تشمل شحن أو جمارك أو أي مصاريف غير مذكورة في عرض المورد. راجع الأرقام قبل ما تبعت.</p></div>
 <div class="card"><h2>معاينة</h2><div id="fpvbox" class="pvbox"><div class="muted">دوس "معاينة".</div></div></div>`}
@@ -1900,7 +1907,7 @@ async function privDefault(){
 async function privExportStored(){
  let b=null;try{b=await getFile('private_pack')}catch(x){}
  if(!b){toast('مفيش ملف شركة مخزّن على الجهاز ده');setTimeout(()=>toast(''),4000);return}
- const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='private_pack.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+ dl(b,'private_pack.json');
 }
 async function privGate(){const e=document.getElementById('prof-docs');if(!e||!e.dataset.private||_privDone)return;
  for(;;){let b=null,bad=false;try{b=await getFile('private_pack')}catch(x){}
@@ -2180,10 +2187,12 @@ function arDoc(xml,digits){
  return xml}
 function rLang(r){return r&&r.lang==='ar'?'ar':'en'}
 function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
+function langPillHtml(){const a=rLang(R())==='ar';return `<button class="b ${a?'g':'o'} s" style="padding:2px 7px;font-size:12px" title="لغة العرض اللي بتطبع بيها" onclick="R().lang='ar';save();render()">ع</button><button class="b ${a?'o':'g'} s" style="padding:2px 7px;font-size:12px" title="Offer language" onclick="R().lang='en';save();render()">EN</button>`}
+function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R==='function'&&R())e.innerHTML=langPillHtml()}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612082000';
+const BUILD_ID='202612082015';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -2191,7 +2200,8 @@ function updSeen(){try{return localStorage.getItem(UPD_KEY)||''}catch(e){return 
 function updMark(v){try{localStorage.setItem(UPD_KEY,String(v))}catch(e){}}
 let UPD={shown:false,v:null,busy:false};
 async function updCheck(){
- if(UPD.busy||BUILD_ID.indexOf('@@')===0||!synHosted())return;
+ if(window.OmSave)return;/* جوه التطبيق: شريط التطبيق هو اللي بيدير التحديث، مش شريط الصفحة */
+  if(UPD.busy||BUILD_ID.indexOf('@@')===0||!synHosted())return;
  try{
   const r=await fetch('version.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;
   const j=await r.json();if(!j||!j.v)return;
