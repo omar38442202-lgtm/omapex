@@ -425,7 +425,7 @@ async function getOcr(){const L=getOL();if(OCRW&&OCRL===L)return OCRW;if(OCRW){t
  await OCRW.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return OCRW}
 async function imgCanvas(src,w0,h0,draw){const sc=Math.min(Math.max(2200/w0,1),4);const c=document.createElement('canvas');c.width=Math.round(w0*sc);c.height=Math.round(h0*sc);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);draw(x,c.width,c.height);
  const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const g=0.3*p[i]+0.59*p[i+1]+0.11*p[i+2];p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);return c}
-let LASTC=null,LASTD=null;async function ocrCanvas(c){const w=await getOcr();const r=await w.recognize(c);LASTD=r.data;LASTC=c;return r.data.text}
+let LASTC=null,LASTD=null,PAGES=[];async function ocrCanvas(c){const w=await getOcr();const r=await w.recognize(c);LASTD=r.data;LASTC=c;return r.data.text}
 
 /* ================= قارئ بنود الاستفسارات (نموذج Egyptalum F-054) =================
    الهدف: بنود بس (الصفوف المرقّمة تحت NO.) + الكميات من عمود QTY + بنود الوصف الملتصقة
@@ -471,7 +471,7 @@ function inqPnFix(tok){
  return null;
 }
 const INQ_DWG=/^(DWG|DWG\.|DRG|DRAWING)/i;
-function inqQty(txt){const m=String(txt||'').match(/(\d{1,5})\s*([A-Za-z]{0,6})/);return m?{q:+m[1],u:m[2]||''}:null}
+function inqQty(txt){const m=String(inqDig(txt)||'').match(/(\d{1,5})\s*([A-Za-z]{0,6})/);return m?{q:+m[1],u:m[2]||''}:null}
 /* صفوف من هندسة الصفحة: أعمدة NO / DESCRIPTIONS / QTY + خطوط الجدول */
 /* مسار احتياطي بدون أي خطوط: تجميع الكلمات لأعمدة حسب حدها الأيسر، والصفوف حسب مركزها الرأسي */
 function inqFromWords(){
@@ -513,7 +513,7 @@ function inqFromWords(){
  }catch(e){return null}
 }
 function inqPageType(t){const T=String(t||'');
- const alnum=(T.match(/[A-Za-z0-9]/g)||[]).length, allc=T.replace(/\s/g,'').length||1;
+ const alnum=(T.match(/[A-Za-z0-9\u0600-\u06FF]/g)||[]).length, allc=T.replace(/\s/g,'').length||1;
  if(allc>40&&alnum/allc<0.45)return 'unreadable';
  if(/(EGYPTALUM|EGYPTLUM|ALUMINUM\s+CO\.?\s*OF\s*EGYPT)/i.test(T)&&/(INQUIRY|F\s*-?\s*054|PROCUREMENT)/i.test(T))return 'f054';
  if(/FINAL\s*ROCK\s*BOTTOM/i.test(T)&&/INQUIRY|DESCRIPTION/i.test(T))return 'f054';
@@ -522,7 +522,7 @@ function inqPageType(t){const T=String(t||'');
  if(numL>=8&&/(SUPPLIER|CONTRACTOR|TENDER|BID|OFFER|SPECIFICATION|SHALL)/i.test(T))return 'terms';
  if(/\bDWG\b|DRAWING|SCALE\s*[:.]|TOLERANCE|MATERIAL\s*[:.]/i.test(T))return 'drawing';
  return 'other'}
-async function inqCropOCR(x0,x1,y0,y1,digits){
+async function inqCropOCR(x0,x1,y0,y1,digits,psm){
  const c=LASTC;if(!c)return {words:[],text:''};
  const W=c.width,H=c.height;
  x0=Math.max(0,Math.round(x0));x1=Math.min(W,Math.round(x1));y0=Math.max(0,Math.round(y0));y1=Math.min(H,Math.round(y1));
@@ -531,12 +531,14 @@ async function inqCropOCR(x0,x1,y0,y1,digits){
  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);
  x.drawImage(c,x0,y0,cw,ch,0,0,cw*k,ch*k);
  const d=x.getImageData(0,0,cv.width,cv.height),p=d.data;
- for(let i=0;i<p.length;i+=4){const v=p[i]<150?0:255;p[i]=p[i+1]=p[i+2]=v}
+ let mn=255,mx=0;for(let i=0;i<p.length;i+=4){const v=p[i];if(v<mn)mn=v;if(v>mx)mx=v}
+ const th=Math.max(80,Math.min(210,Math.round(mn+(mx-mn)*0.55)));
+ for(let i=0;i<p.length;i+=4){const v=p[i]<th?0:255;p[i]=p[i+1]=p[i+2]=v}
  x.putImageData(d,0,0);
  const w=await getOcr();
- if(digits)await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789'});
+ if(digits)await w.setParameters({tessedit_pageseg_mode:psm||'6',tessedit_char_whitelist:'0123456789'});
  const r=await w.recognize(cv);
- if(digits)await w.setParameters({tessedit_char_whitelist:''});
+ if(digits)await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'6'});
  const words=((r.data&&r.data.words)||[]).map(wd=>({t:String(wd.text||'').replace(/\s+/g,''),
    y:y0+(((wd.bbox?wd.bbox.y0:0)+(wd.bbox?wd.bbox.y1:0))/2)/k,
    x:x0+(((wd.bbox?wd.bbox.x0:0)+(wd.bbox?wd.bbox.x1:0))/2)/k})).filter(o=>o.t);
@@ -670,17 +672,48 @@ async function inqF054(){
   return {items:inqBuild(items),clauses:clauses};
  }catch(e){return {review:true,reason:'خطأ في قراءة فورم F-054'}}
 }
+/* ===== أدوات هندسة الصفحة (أعمدة + RTL) ===== */
+const INQ_ARRE=/[\u0600-\u06FF]/;
+const TLBL=/(EURO(?:\s*1|\s*I)?\s*(?:CERTIFICATE|INVOICE)|EURO\s*1|EURO\s*I|CERTIFICATE\s*&?\s*INVOICE|INVOICE\s+CERTIFIED|CHAMBER\s+OF\s+COMMERCE|FREE\s*OF\s*DEMURRAGE|DELIVERY|PACKING|PAYMENT|BID\s*BOND|DELAY\s+IN(?:\s*DELIVERY)?|PRICE)\s*[:.\-]?\s*/i;
+function inqIsAr(ws){let ar=0,al=0;ws.forEach(w=>{for(const ch of w.t){if(INQ_ARRE.test(ch))ar++;if(/[A-Za-z0-9\u0600-\u06FF]/.test(ch))al++}});return al>0&&ar/al>0.25}
+function inqDig(s){return String(s==null?'':s).replace(/[\u0660-\u0669]/g,c=>String(c.charCodeAt(0)-0x660)).replace(/[\u06F0-\u06F9]/g,c=>String(c.charCodeAt(0)-0x6F0))}
+function inqFlipW(ws,W){return ws.map(w=>({t:w.t,x0:W-w.x1,x1:W-w.x0,y0:w.y0,y1:w.y1}))}
+function inqLinesOf(ws){const L=[];ws.slice().sort((a,b)=>a.y0-b.y0||a.x0-b.x0).forEach(w=>{const c=L[L.length-1];
+ if(c&&Math.abs(w.y0-c.y0)<=Math.max(12,(w.y1-w.y0)*0.5)){c.words.push(w);c.y0=Math.min(c.y0,w.y0);c.y1=Math.max(c.y1,w.y1)}
+ else L.push({y0:w.y0,y1:w.y1,words:[w]})});return L}
+function inqRowsOf(lines,dX,qX){return lines.map(L=>{const v=L.words.slice().sort((a,b)=>a.x0-b.x0);
+ const isNo=w=>w.x1<=dX&&/^(\d{1,3}|\|+)$/.test(w.t);const isQ=w=>w.x0>=qX;
+ return {left:v.filter(isNo).map(w=>w.t).join(' '),qty:v.filter(w=>isQ(w)&&!isNo(w)).map(w=>w.t).join(''),
+         mid:v.filter(w=>!isNo(w)&&!isQ(w)).map(w=>w.t).join(' ').replace(/\s+/g,' ').trim(),y:(L.y0+L.y1)/2}})
+ .filter(r=>r.left||r.mid||r.qty)}
+async function inqColOCR(x0,x1,y0,y1){
+ const r=await inqCropOCR(x0,x1,y0,y1,true,'6');
+ return (r.words||[]).map(w=>({t:inqDig(w.t).replace(/[^0-9]/g,''),y:w.y})).filter(o=>o.t&&o.t.length<=5)}
+async function inqCellOCR(x0,x1,yc,h){
+ const r=await inqCropOCR(x0,x1,Math.max(0,yc-h),yc+h,true,'7');
+ const w=(r.words||[]).map(o=>({t:inqDig(o.t).replace(/[^0-9]/g,''),y:o.y})).filter(o=>/^\d{1,5}$/.test(o.t));
+ if(!w.length)return '';
+ w.sort((a,b)=>Math.abs(a.y-yc)-Math.abs(b.y-yc));
+ return w[0].t}
+async function inqColDigits(x0,x1,y0,y1){
+ const r=await inqCropOCR(x0,x1,y0,y1,true,'11');
+ return (r.words||[]).map(w=>({t:inqDig(w.t).replace(/[^0-9]/g,''),y:w.y,x:w.x})).filter(o=>o.t&&o.t.length<=5)}
+function inqDedupe(toks,gap){const o=[];toks.slice().sort((a,b)=>a.y-b.y).forEach(t=>{const l=o[o.length-1];if(!l||t.y-l.y>(gap||16))o.push(t)});return o}
 async function inqFromGeom(depth){
  depth=depth||0;
  try{
   if(!LASTC||!LASTD)return null;
-  const W=LASTC.width;
-  const ws=inqWords();if(ws.length<12)return null;
-  const hd=ws.find(w=>/^DESCRIPTIONS?$/i.test(w.t))||ws.find(w=>/DESCRIPTION/i.test(w.t));
-  const qH=ws.find(w=>/^QTY\.?$/i.test(w.t)&&(!hd||Math.abs(w.y0-hd.y0)<Math.max(50,W*0.04)))
-        ||ws.find(w=>/^QTY?\.?$/i.test(w.t))||ws.find(w=>/QTY/i.test(w.t)&&w.t.length<=6);
-  const vx=inqVRuleXs(LASTC);
-  const hR=inqRuleYs(LASTC);
+  const W=LASTC.width,H=LASTC.height;
+  let ws=inqWords();if(ws.length<12)return null;
+  const rtl=inqIsAr(ws);
+  if(rtl)ws=inqFlipW(ws,W);
+  const f2r=(a,b)=>rtl?[Math.max(0,W-b),Math.min(W,W-a)]:[a,b];
+  const hd=ws.find(w=>/^(DESCRIPTIONS?|المواصفات|البيان|الصنف)$/.test(w.t))||ws.find(w=>/DESCRIPTION/i.test(w.t));
+  const hY=hd?hd.y0:0, hTol=Math.max(60,H*0.03);
+  const nearH=w=>!hd||Math.abs(w.y0-hY)<hTol;
+  const noH=ws.find(w=>nearH(w)&&/^(NO\.?|م\.?|رقم\s*البند|البند)$/.test(w.t)&&w.t.length<=8);
+  const qH=ws.find(w=>nearH(w)&&/^(QTY\.?|الكمية|الكميه|العدد)$/.test(w.t)&&w.t.length<=9)||ws.find(w=>nearH(w)&&/^QTY?\.?$/i.test(w.t));
+  const vx=inqVRuleXs(LASTC),hR=inqRuleYs(LASTC);
   if(!vx.length&&hR.length<2&&!hd){
    if(depth>0)return {review:true,reason:'بعد التنضيف مافيش خطوط جدول ولا هيدر مقروء (اتجرب: تدرج رمادي، تباين، تدوير من -2 لـ +2 درجة)'};
    try{
@@ -696,67 +729,144 @@ async function inqFromGeom(depth){
   const top=hd?hd.y1+3:(()=>{const fl=ws.filter(w=>/FOLLOWING|ITEMS/i.test(w.t)).sort((x,y)=>x.y0-y.y0)[0];if(fl)return fl.y1+4;const n=ws.find(w=>/^NO\.?$/i.test(w.t));return n?n.y1+3:0})();
   const below=ws.filter(w=>(w.y0+w.y1)/2>top);
   if(below.length<6)return null;
-  const ls=below.slice().sort((x,y)=>x.y0-y.y0||x.x0-y.x0);
-  const lines=[];
-  ls.forEach(w=>{const L=lines[lines.length-1];
-   if(L&&Math.abs(w.y0-L.y0)<=Math.max(12,(w.y1-w.y0)*0.5)){L.words.push(w);L.y0=Math.min(L.y0,w.y0);L.y1=Math.max(L.y1,w.y1)}
-   else lines.push({y0:w.y0,y1:w.y1,words:[w]})});
-  const buildRows=(dX,qX)=>lines.map(L=>{
-   const v=L.words.slice().sort((x,y)=>x.x0-y.x0);
-   const isNo=w=>w.x1<=dX&&/^(\d{1,3}|\|+)$/.test(w.t);
-   const isQ=w=>w.x0>=qX;
-   return {left:v.filter(isNo).map(w=>w.t).join(' '),
-           qty:v.filter(w=>isQ(w)&&!isNo(w)).map(w=>w.t).join(''),
-           mid:v.filter(w=>!isNo(w)&&!isQ(w)).map(w=>w.t).join(' ').replace(/\s+/g,' ').trim()};
-  }).filter(r=>r.left||r.mid||r.qty);
-  const clean=r=>String(r||'').replace(/\s+/g,'');
-  const isNoRow=r=>/^(\d{1,3}|\|+)$/.test(clean(r.left))&&/^\d{1,4}$/.test(clean(r.qty));
-  const score=rows=>rows.filter(isNoRow).length;
-  const cands=[];
-  if(hd)cands.push([hd.x0-12,qH?qH.x0-16:Math.round(W*0.80)]);
-  if(vx.length>=4){cands.push([vx[1],vx[vx.length-2]+2]);cands.push([vx[1],vx[vx.length-1]-4]);}
-  if(vx.length>=3)cands.push([vx[1],Math.round(W*0.80)]);
-  cands.push([Math.round(W*0.16),Math.round(W*0.80)]);
-  let rows=[],best=-1;
-  cands.forEach(([d,q])=>{const rs=buildRows(d,q);const sc=score(rs);if(sc>best){best=sc;rows=rs}});
-  let start=0;
-  const hdRow=rows.findIndex(r=>/DESCRIPTIONS?/i.test(String(r.mid||'')));
-  if(hdRow>=0)start=hdRow+1;
-  else{const i0=rows.findIndex(r=>isNoRow(r));if(i0>=0)start=i0}
-  if(start>=rows.length){const wi=inqFromWords();if(wi)return {items:inqBuild(wi),clauses:[],mode:'words'};
-   return {review:true,reason:'مفيش صفوف بنود بعد الهيدر'}}
-  while(start>0){const pr=rows[start-1];if(!String(pr.left||'').trim()&&!String(pr.qty||'').trim())start--;else break}
-  const items=[],clauses=[];let inTerms=false,cur=null;
-  const flush=()=>{if(cur&&(cur.lines.length||cur.q)){items.push(cur)}cur=null};
-  const TLBL=/(EURO(?:\s*1|\s*I)?\s*(?:CERTIFICATE|INVOICE)|EURO\s*1|EURO\s*I|CERTIFICATE\s*&?\s*INVOICE|INVOICE\s+CERTIFIED|CHAMBER\s+OF\s+COMMERCE|FREE\s*OF\s*DEMURRAGE|DELIVERY|PACKING|PAYMENT|BID\s*BOND|DELAY\s*IN(?:\s*DELIVERY)?|PRICE)\s*[:.\-]?\s*/i;
-  rows.slice(start).forEach(r=>{
+  const lines=inqLinesOf(below);
+  /* ---- تحديد الأعمدة: رقم البند من هيدر NO، والكمية من هيدر QTY أو من تجمع الأرقام يمين الصفحة ---- */
+  let dX=noH?noH.x1+14:(hd?hd.x0-12:Math.round(W*0.16));
+  let qX=null;
+  if(qH)qX=qH.x0-12;
+  else{
+   const nums=ws.filter(w=>/^\d{1,4}(?:PCS|Pcs|pcs|PC|pc|Pc|PES|Pes|Nos|nos)?$/.test(inqDig(w.t))&&w.x0>W*0.55&&w.x0<W*0.985);
+   if(nums.length>=2){const g=[];nums.slice().sort((a,b)=>a.x0-b.x0).forEach(w=>{const c=g[g.length-1];
+    if(c&&w.x0-c[c.length-1].x0<=40)c.push(w);else g.push([w])});
+    const ok=g.filter(a=>a.length>=2).map(a=>({a:a,mx:a.reduce((t,w)=>t+w.x0,0)/a.length}))
+      .filter(o=>o.mx>W*0.6&&o.mx<W*0.95).sort((x,y)=>y.mx-x.mx);
+    if(ok.length)qX=Math.round(ok[0].a[0].x0)-14}
+   if(qX===null)qX=Math.round(W*0.80);
+  }
+  if(dX<10)dX=10;
+  if(qX<dX+40)qX=Math.min(W-30,dX+40);
+  let rows=inqRowsOf(lines,dX,qX);
+  /* ---- نهاية جدول البنود: أول سطر شروط ---- */
+  const ENDL=/^(ويقدم|يقدم|الرجاء|شروط|ملاحظات|على\s+أساس)/;
+  const NUML=/^[\s\-–—•]*(?:[٠-٩\d]{1,2})\s*[-.)]\s/;
+  let bottom=H;
+  for(const r of rows){
+   if(r.y<top+15)continue;
    const all=(r.left+' '+r.mid).replace(/\s+/g,' ').trim();
    const tl=all.replace(/^\d{1,3}\s+/,'');
-   if(!all&&!r.qty)return;
-   if(!inTerms){
-    const tm=tl.match(TLBL);
-    if(tm&&tm.index===0&&tl.length>tm[0].length+1){inTerms=true;flush();
-     clauses.push({label:tm[1].replace(/\s+/g,' ').toUpperCase(),text:tl.slice(tm[0].length).trim()});return}
+   const tm=tl.match(TLBL);
+   if(tm&&tm.index===0&&tl.length>tm[0].length+1){bottom=r.y-6;break}
+   const tq=tl.replace(/^[^\u0621-\u064AA-Za-z0-9]+/,'');
+   if(rtl&&(ENDL.test(tq)||/يقدم\s+العرض|العرض\s+على\s+أساس|كراسة\s+الشروط|الشروط\s+العامة/.test(tq)||(NUML.test(tq)&&tq.length>40))){bottom=r.y-6;break}
+  }
+  /* ---- أرقام البنود والكميات بقراءة مقصوصة مكبّرة ---- */
+  const na=f2r(0,dX),qe=rtl?(qH?Math.min(W,qH.x1+16):Math.min(W,dX+W*0.12)):W;
+  const cands=[];
+  if(qH)cands.push([Math.round(qH.x0-14),Math.round(Math.max(qH.x1+50,qH.x0+120))]);
+  if(qX)cands.push([Math.round(qX-12),Math.round(qX+150)]);
+  cands.push([Math.round(W*0.76),Math.round(W*0.76)+170],[Math.round(W*0.84),Math.round(W*0.84)+170],[Math.round(W*0.68),Math.round(W*0.68)+170]);
+  const seenC={};let qtTok=[],qa=[0,0],qXBest=qX;
+  for(const c of cands){const k=Math.round(c[0]/20);if(seenC[k])continue;seenC[k]=1;
+   const q0=Math.max(dX+24,c[0]),q1=Math.min(W,Math.max(q0+60,c[1]));
+   const a=f2r(q0,q1);let t=[];try{t=await inqColOCR(a[0],a[1],top,bottom)}catch(e){}
+   if(t.length>qtTok.length){qtTok=t;qa=a;qXBest=c[0]}
+   if(qtTok.length>=4&&qH)break}
+  const descRows=rows.filter(r=>r.mid&&r.y>top-2);
+  const qtB=inqDedupe(qtTok,18).filter(t=>/^\d{1,5}$/.test(t.t));
+  const cellQ=async y=>{try{return await inqCellOCR(qa[0],qa[1],y,36)}catch(e){return ''}};
+  let items=[];
+  if(qtB.length>=2){
+   const mk=mode=>{const out=[];
+    for(let i=0;i<qtB.length;i++){
+     let y0,y1;
+     if(mode==='top'){const snap=y=>{let b=null;descRows.forEach(r=>{if(r.y>=y-40&&(b===null||r.y<b))b=r.y});return b===null?y-16:b-5};
+      y0=snap(qtB[i].y);y1=(i+1<qtB.length?snap(qtB[i+1].y):bottom+6)}
+     else{y0=i===0?top+2:Math.round((qtB[i-1].y+qtB[i].y)/2)-2;y1=i+1<qtB.length?Math.round((qtB[i].y+qtB[i+1].y)/2)-2:bottom+6}
+     out.push({y0:y0,y1:y1,qy:qtB[i].y,ls:descRows.filter(r=>r.y>=y0&&r.y<y1).map(r=>r.mid)});
+    }
+    return out};
+   const dmin=(()=>{let d=1e9;descRows.forEach(r=>qtB.forEach(t=>{const v=Math.abs(r.y-t.y);if(v<d)d=v}));return d})();
+   const A=mk('top'),B=mk('mid');
+   let pick=A;
+   if(pick.some(x=>!x.ls.length)){const alt=(pick===A?B:A);if(!alt.some(x=>!x.ls.length))pick=alt}
+   try{window.__model=(pick===A?'top':'mid')}catch(e){}
+   for(let i=0;i<pick.length;i++){
+    const it=pick[i];
+    if(!it.ls.length)continue;
+    const nr=rows.filter(r=>r.y>=it.y0&&r.y<it.y1&&/^\d{1,3}$/.test(String(r.left||'').replace(/\s+/g,'')))[0];
+    const nv=nr?+String(nr.left).replace(/\s+/g,''):0;
+    const q=(await cellQ(it.qy))||qtB[i].t;
+    items.push({no:(nv&&nv>=i+1&&nv<=i+3)?String(nv):String(i+1),lines:it.ls,q:q,y0:it.y0,y1:it.y1});
    }
-   if(inTerms){
+  }
+  /* ---- احتياطي: تجميع الصفوف بالكمية كما كان ---- */
+  if(items.length<2){
+   let start=0;
+   const hdRow=rows.findIndex(r=>/DESCRIPTIONS?/i.test(String(r.mid||'')));
+   if(hdRow>=0)start=hdRow+1;
+   else{const i0=rows.findIndex(r=>/^(\d{1,3}|\|+)$/.test(String(r.left||'').replace(/\s+/g,''))&&/^\d{1,4}$/.test(String(r.qty||'').replace(/\s+/g,'')));if(i0>=0)start=i0}
+   if(start<rows.length){
+    const it2=[];let cur=null;
+    const flush=()=>{if(cur&&(cur.lines.length||cur.q))it2.push(cur);cur=null};
+    rows.slice(start).forEach(r=>{
+     if(r.y>bottom-2)return;
+     const all=(r.left+' '+r.mid).replace(/\s+/g,' ').trim();
+     if(!all&&!r.qty)return;
+     const noM=String(r.left||'').replace(/\s+/g,'').match(/^(\d{1,3})$/);
+     const qv=String(r.qty||'').replace(/\s+/g,'');
+     if(/^\d{1,4}$/.test(qv)){if(cur&&cur.q)flush();
+      if(!cur)cur={no:noM?noM[1]:'',lines:[],q:''};
+      cur.q=qv;if(r.mid)cur.lines.push(r.mid);return}
+     if(!cur)cur={no:noM?noM[1]:'',lines:[],q:''};
+     if(noM&&!cur.no)cur.no=noM[1];
+     if(r.mid)cur.lines.push(r.mid);
+    });
+    flush();
+    if(it2.length>items.length)items=it2;
+   }
+  }
+  /* ---- بنود الشروط ---- */
+  let clauses=[];
+  {const out=[];let cur=null;
+   rows.filter(r=>r.y>bottom-2).forEach(r=>{
+    const all=(r.left+' '+r.mid).replace(/\s+/g,' ').trim();if(!all)return;
+    const tl=all.replace(/^\d{1,3}\s+/,'');
     const tm=tl.match(TLBL);
-    if(tm&&tm.index===0&&!/DEMURRAGE\s*\(/i.test(tl)){clauses.push({label:tm[1].replace(/\s+/g,' ').toUpperCase(),text:tl.slice(tm[0].length).trim()});return}
-    if(clauses.length){const c=clauses[clauses.length-1];if((c.text||'').length<700)c.text=((c.text||'')+' '+all).trim()}
-    return}
-   const noM=clean(r.left).match(/^(\d{1,3})$/);
-   const qv=clean(r.qty);
-   if(/^\d{1,4}$/.test(qv)){if(cur&&cur.q)flush();
-    if(!cur)cur={no:noM?noM[1]:'',lines:[],q:''};
-    cur.q=qv;if(r.mid)cur.lines.push(r.mid);return}
-   if(!cur)cur={no:noM?noM[1]:'',lines:[],q:''};
-   if(noM&&!cur.no)cur.no=noM[1];
-   if(r.mid)cur.lines.push(r.mid);
-  });
-  flush();
-  if(!items.length){const wi=inqFromWords();if(wi)return {items:inqBuild(wi),clauses:[],mode:'words'};
-   return {review:true,reason:'مفيش بنود واضحة'}}
-  return {items:inqBuild(items),clauses:clauses.filter(c=>c.text.replace(/[^A-Za-z0-9]/g,'').length>3),cols:best};
+    if(tm&&tm.index===0&&!/DEMURRAGE\s*\(/i.test(tl)){if(cur)out.push(cur);
+     cur={label:tm[1].replace(/\s+/g,' ').toUpperCase(),text:tl.slice(tm[0].length).trim()};return}
+    if(cur&&(cur.text||'').length<700)cur.text=((cur.text||'')+' '+all).trim();
+   });
+   if(cur)out.push(cur);
+   clauses=out.filter(c=>String(c.text||'').replace(/[^A-Za-z0-9\u0600-\u06FF]/g,'').length>3)}
+  if(!items.length)return {review:true,reason:'مفيش بنود واضحة'};
+  return {items:inqBuild(items),clauses:clauses,cols:{dX:dX,qX:qXBest,rtl:rtl,qa:qa},dbg:{noStop:(bottom===H),top:Math.round(top),bottom:Math.round(bottom),nRows:rows.length,nDesc:descRows.length,qt:qtB.map(t=>[t.t,Math.round(t.y)]),qtAll:qtTok.length,ys:descRows.map(r=>Math.round(r.y))}};
  }catch(e){window.__inqErr=String(e&&e.stack||e);return null}
+}
+/* كل صفحات الملف: نجرب الهندسة على كل صفحة وناخد الصفحة اللي فيها بنود */
+async function inqFromGeomPages(){
+ const pgs=(PAGES&&PAGES.length>1)?PAGES.slice():null;
+ if(!pgs){const g0=await inqFromGeom();window.__lastGeom=g0?{n:(g0.items||[]).length,dbg:g0.dbg,items:(g0.items||[]).map(i=>[i.no,i.qty,(i.desc||'').slice(0,30)])}:null;return g0}
+ const keepC=LASTC,keepD=LASTD;
+ let best=null,bestCl=[],bestFront=null;
+ for(let pi=0;pi<pgs.length;pi++){
+  const p=pgs[pi];
+  LASTC=p.c;LASTD=p.d;
+  let g=null;try{g=await inqFromGeom()}catch(e){}
+  if(g&&g.items&&g.items.length){
+   if(pi<2&&(!bestFront||g.items.length>bestFront.items.length))bestFront=g;
+   if(!best||g.items.length>best.items.length)best=g;
+  }
+  if(g&&g.clauses&&g.clauses.length>bestCl.length)bestCl=g.clauses;
+ }
+ if(bestFront&&(!best||bestFront.items.length*2>=best.items.length))best=bestFront;
+ LASTC=keepC;LASTD=keepD;
+ window.__lastGeom=best?{n:(best.items||[]).length,dbg:best.dbg,items:(best.items||[]).map(i=>[i.no,i.qty,(i.desc||'').slice(0,30)])}:null;
+ if(!best)return bestCl.length?{items:[],clauses:bestCl,review:true,reason:'مالقيتش جدول بنود في أي صفحة'}:null;
+ if(best.cols&&best.cols.rtl&&best.dbg&&best.dbg.noStop){
+  /* صفحة عربية من غير علامة نهاية للجدول: أرقام البنود/الكميات بتطلع من نص الشروط = غير موثوقة */
+  return {...best,items:[],review:true,reason:'صفحة عربية: مفيش علامة نهاية لجدول البنود، القراءة غير موثوقة — راجع البنود يدوي'};
+ }
+ return {...best,clauses:(best.clauses&&best.clauses.length)?best.clauses:bestCl};
 }
 function inqBuild(rows){
  const out=[];
@@ -779,6 +889,7 @@ function inqBuild(rows){
     lines.splice(i,1);i--;continue}
   }
   const desc=lines.map(l=>l.replace(/\s{2,}/g,' ').replace(/^[|_\-\s]+|[|_\-\s]+$/g,'').trim()).filter(Boolean).join('\n');
+  if(!pn){const pm=desc.replace(/\s+/g,' ').match(/\bR\s?(\d{9})\b/);if(pm){pn='R'+pm[1];pnOk=true}}
   if(!desc&&!pn)return;
   const q=inqQty(b.q);
   const nt=notes.slice();
@@ -827,13 +938,13 @@ async function pdfText(f){pdfjsLib.GlobalWorkerOptions.workerSrc=blobUrl(srcText
   toast('PDF صفحة '+n+' من '+doc.numPages);const pg=await doc.getPage(n);const tc=await pg.getTextContent();const rows={};
   tc.items.forEach(it=>{const y=Math.round(it.transform[5]/3);(rows[y]=rows[y]||[]).push([it.transform[4],it.str])});
   let txt=Object.keys(rows).map(Number).sort((a,b)=>b-a).map(y=>rows[y].sort((a,b)=>a[0]-b[0]).map(r=>r[1]).join('  ')).join('\n');
-  if(txt.replace(/\s/g,'').length<30){const vp=pg.getViewport({scale:_sc});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;txt=await ocrCanvas(c)}
+  if(txt.replace(/\s/g,'').length<30){const vp=pg.getViewport({scale:_sc});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;txt=await ocrCanvas(c);PAGES.push({c:c,d:LASTD})}
   all+=txt+'\n'}
  return all}
 function loadImg(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f);const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('المتصفح مش قادر يفتح الصورة دي ('+f.name+'). لو HEIC حوّلها JPG أو صوّرها تاني'));im.src=u})}
 async function decodeImg(f){try{const b=f.type&&/^image\//.test(f.type)?f:new Blob([f],{type:'image/jpeg'});const bm=await createImageBitmap(b);return {w:bm.width,h:bm.height,src:bm}}catch(e){const im=await loadImg(f);return {w:im.naturalWidth,h:im.naturalHeight,src:im}}}
-async function ocrImageFile(f){const d=await decodeImg(f);if(!d.w||!d.h)throw new Error('الصورة فاضية');const c=await imgCanvas(null,d.w,d.h,(x,W,H)=>x.drawImage(d.src,0,0,W,H));LASTC=c;return ocrCanvas(c)}
-async function fileText(f){toast('جاري قراءة '+f.name+' ... استنى (أول مرة بتاخد وقت أطول)');await new Promise(r=>setTimeout(r,30));try{const t=isPdf(f)?await pdfText(f):await ocrImageFile(f);toast('');return t}catch(e){throw new Error('تعذرت القراءة: '+(e&&e.message||e))}}
+async function ocrImageFile(f){const d=await decodeImg(f);if(!d.w||!d.h)throw new Error('الصورة فاضية');const c=await imgCanvas(null,d.w,d.h,(x,W,H)=>x.drawImage(d.src,0,0,W,H));LASTC=c;const t=await ocrCanvas(c);PAGES.push({c:c,d:LASTD});return t}
+async function fileText(f){toast('جاري قراءة '+f.name+' ... استنى (أول مرة بتاخد وقت أطول)');await new Promise(r=>setTimeout(r,30));PAGES=[];try{const t=isPdf(f)?await pdfText(f):await ocrImageFile(f);toast('');return t}catch(e){throw new Error('تعذرت القراءة: '+(e&&e.message||e))}}
 /* RFQ text -> items */
 function parseRfqText(text){const L=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);const meta={};
  let m=text.match(/INQUIRY\s*No[\s.:]*([0-9][0-9\s\/\-]*[A-Za-z]{0,3})/i);if(m)meta.no='INQ '+m[1].replace(/\s*\/\s*/g,'/').replace(/\s+/g,' ').trim();
@@ -936,7 +1047,7 @@ function applyMeta(m){const r=R();let ch=[];if(m.no&&!r.no){r.no=m.no;ch.push('�
 async function readRfqFile(f){
  if(llmOn()){try{const r=await llmReadRfqT(f);if(r.items.length)return {...r,how:'AI'};toast('الذكاء الاصطناعي ملقاش بنود، بجرب OCR')}catch(e){toast('الذكاء الاصطناعي فشل ('+e.message+') - بجرب OCR أوفلاين',true);await new Promise(r=>setTimeout(r,1800))}}
  const t=await fileText(f);if(!t||t.replace(/\s/g,'').length<10)return {meta:{},items:[],how:'OCR',text:t||''};
- const p=parseRfqText(t);let geom=null;try{geom=inqFromGeom()}catch(e){}
+ const p=parseRfqText(t);let geom=null;try{geom=await inqFromGeomPages()}catch(e){}
  let its=(geom&&geom.items&&geom.items.length)?geom.items:(p.items&&p.items.length?p.items:parseText(t));
  if(!(geom&&geom.items&&geom.items.length)&&p.items&&p.items.length)await qtyPass(its);
  let clauses=(geom&&geom.clauses&&geom.clauses.length)?geom.clauses:inqTermsFromText(t);
@@ -2755,18 +2866,20 @@ readRfqFile=async function(f){
  const t=await fileText(f);if(!t||t.replace(/\s/g,'').length<10)return {meta:{},items:[],how:'OCR',text:t||''};
  const p=parseRfqText(t);
  const _ws=(LASTD&&LASTD.words)||[];const _cf=_ws.length?_ws.reduce((s2,w)=>s2+(w.confidence||0),0)/_ws.length:100;
- if(_ws.length>=20&&_cf<55)return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:[],kind:'unreadable',review:'الاسكان مش مقروء (ثقة OCR '+Math.round(_cf)+'%) — محتاج صورة أوضح'};
+ if(_ws.length>=20&&_cf<55&&!inqIsAr(_ws))return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:[],kind:'unreadable',review:'الاسكان مش مقروء (ثقة OCR '+Math.round(_cf)+'%) — محتاج صورة أوضح'};
  const typ=inqPageType(t);
  if(typ==='unreadable')return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:[],kind:'unreadable',review:'الاسكان مش مقروء (نسبة الحروف قليلة) — محتاج صورة أوضح'};
  if(typ==='terms')return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:inqClausesFromText(t).concat(inqTermsFromText(t)),kind:'terms',review:'كراسة شروط — مافيهاش بنود تسعير، والشروط اتقريت'};
  if(typ==='drawing')return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:[],kind:'drawing',review:'النوع: رسمة هندسية — مش جدول بنود، ماتقريتش كبنود'};
  if(typ==='datasheet')return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:[],kind:'datasheet',review:'النوع: داتاشيت فني — مش جدول بنود، ماتقريتش كبنود'};
  if(typ==='f054'){
+  let g0=null;try{g0=await inqFromGeomPages()}catch(e){}
+  if(g0&&g0.items&&g0.items.length)return {meta:p.meta,items:g0.items,how:'OCR',text:t,table:true,clauses:g0.clauses||[],kind:'f054'};
   const g=await inqF054();
   if(g&&g.items&&g.items.length)return {meta:p.meta,items:g.items,how:'OCR',text:t,table:true,clauses:g.clauses||[],kind:'f054'};
   return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:[],kind:'f054',review:(g&&g.reason)||'فورم F-054 محتاج مراجعة'};
  }
- let geom=null;try{geom=await inqFromGeom()}catch(e){}
+ let geom=null;try{geom=await inqFromGeomPages()}catch(e){}
  let clauses=(geom&&geom.clauses&&geom.clauses.length)?geom.clauses:[];
  if(!(geom&&geom.items&&geom.items.length))return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:clauses,kind:'other',review:(geom&&geom.review)||'نوع الصفحة مش معروف للقارئ — متعلّمة مراجعة'};
  return {meta:p.meta,items:geom.items,how:'OCR',text:t,table:true,clauses:clauses}}
