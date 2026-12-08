@@ -1293,12 +1293,25 @@ async function synPullApply(j,list){try{SYN.busy=true;synBadge();synMsg('بين�
 async function synPull(auto){try{await synEnsure(false);const list=await drList();const {j}=await synRemoteHead(list);if(!j){synMsg('مفيش نسخة على درايف لسه. دوس "ارفع".');return}const m=synMeta();if(j.rev===m.base){if(!auto)synMsg('أنت على آخر نسخة ✓');return}if(m.dirty&&!confirm('عندك تعديلات هنا لسه مترفعتش. التنزيل هيمسحها. تكمل؟'))return;await synPullApply(j,list)}catch(e){synMsg(e.message||String(e),true)}}
 async function synSync(){try{await synEnsure(true)}catch(e){return synMsg(e.message,true)}const m=synMeta();try{const list=await drList();const {j}=await synRemoteHead(list);if(!j)return synPush();if(j.rev>m.base&&!m.dirty)return synPull(true);return synPush()}catch(e){synMsg(e.message,true)}}
 function synSignOut(){if(SYN.tok&&window.google)try{google.accounts.oauth2.revoke(SYN.tok,()=>{})}catch(e){}SYN.tok=null;SYN.exp=0;synMsg('اتسجل خروج من جوجل.');synBadge();const e=document.getElementById('synstate');if(e)e.textContent=''}
-function synSetCid(v){const m=synMeta();synSetMeta({cid:String(v||'').trim(),dirty:m.base===0?true:m.dirty});synBadge()}
-function synInit(){const w=document.getElementById('who');if(w&&!document.getElementById('synbtn')){const b=document.createElement('button');b.id='synbtn';b.className='b o s';b.onclick=()=>{if(!synMeta().cid){const c=prompt('الصق الـClient ID بتاع جوجل (مرة واحدة على الجهاز ده). لو مش معاك اسأل المدير:');if(!c||!c.trim())return;synSetCid(c)}synSync()};w.insertAdjacentElement('afterend',b)}synBadge();try{SYN.snap=JSON.stringify(S)}catch(e){}setTimeout(synOpenPull,1500);window.addEventListener('beforeunload',e=>{if(synMeta().dirty&&synMeta().cid){e.preventDefault();e.returnValue=''}})}
+function synCidHelp(){return 'الـClient ID بييجي من Google Cloud Console (مرة واحدة على الجهاز، وبعدها بيتحفظ):\n'
++'1) افتح console.cloud.google.com واختار المشروع.\n'
++'2) APIs & Services ← Credentials ← Create credentials ← OAuth client ID.\n'
++'3) النوع لازم يكون Web application (مش Android ولا Desktop).\n'
++'4) Authorized JavaScript origins: https://omar38442202-lgtm.github.io\n'
++'5) Authorized redirect URIs: https://omar38442202-lgtm.github.io/omapex/oauth-return.html\n'
++'6) انسخ الـClient ID — بينتهي بـ .apps.googleusercontent.com — والصقه هنا.'}
+function synCidOk(v){const t=String(v||'').trim();return /^[0-9A-Za-z._-]{10,}\.apps\.googleusercontent\.com$/.test(t)}
+function synSetCid(v){const t=String(v||'').trim();
+ if(t&&!synCidOk(t)){try{alert('الـClient ID شكله مش صح.\nلازم ينتهي بـ .apps.googleusercontent.com\n\nاللي اتلصق: '+t)}catch(e){}return false}
+ const m=synMeta();synSetMeta({cid:t,dirty:m.base===0?true:m.dirty});synBadge();return true}
+function synAskCid(){let c=prompt(synCidHelp(),synMeta().cid||'');if(c===null)return false;c=String(c).trim();if(!c)return false;
+ while(!synCidOk(c)){c=prompt('الـClient ID لازم ينتهي بـ .apps.googleusercontent.com\nاللي اتلصق: '+c+'\n\n'+synCidHelp(),c);if(c===null)return false;c=String(c).trim();if(!c)return false}
+ return synSetCid(c)}
+function synInit(){const w=document.getElementById('who');if(w&&!document.getElementById('synbtn')){const b=document.createElement('button');b.id='synbtn';b.className='b o s';b.onclick=()=>{if(!synMeta().cid){if(!synAskCid())return}synSync()};w.insertAdjacentElement('afterend',b)}synBadge();try{SYN.snap=JSON.stringify(S)}catch(e){}setTimeout(synOpenPull,1500);window.addEventListener('beforeunload',e=>{if(synMeta().dirty&&synMeta().cid){e.preventDefault();e.returnValue=''}})}
 function syncInit(){return synInit()} /* live alias: wrappers (update check, bell, supabase) rebind synInit later */
 function synCard(){const m=synMeta();return `<div class="card"><h2>مزامنة جوجل درايف (فتح البرنامج من أي جهاز)</h2>
 <div class="note">البرنامج بيحفظ على درايف بتاعك في فولدر مخفي خاص بيه (drive.appdata): <b>نسخة مشفّرة بس</b>، وجوجل ملوش مفتاح فكها. بتتفك بكلمة سر البرنامج على جهازك. مفاتيح الـAPI وصور البطاقات <b>مش</b> بتتزامن (بتتكتب على كل جهاز).</div>
-<div class="row"><label>Client ID<input style="width:340px;direction:ltr" placeholder="123-abc.apps.googleusercontent.com" value="${esc(m.cid)}" onchange="synSetCid(this.value)"></label>
+<div class="row"><label>Client ID<input style="width:340px;direction:ltr" placeholder="123-abc.apps.googleusercontent.com" value="${esc(m.cid)}" onchange="if(!synSetCid(this.value))this.value=(synMeta().cid||'')"></label>
 <button class="b" onclick="synSync()">مزامنة الآن</button><button class="b o" onclick="synPull(false)">نزّل من درايف</button><button class="b o" onclick="synPush(false)">ارفع لدرايف</button><button class="b o" onclick="synSignOut()">خروج من جوجل</button></div>
 <p id="synst" class="muted">${esc(SYN.msg||'')}</p>
 <p class="muted">${synHosted()?'تمام: البرنامج مفتوح من لينك https.':'<b style="color:#c62828">البرنامج مفتوح من ملف على الجهاز.</b> تسجيل دخول جوجل بيشتغل بس من لينك الموقع (Netlify). شوف الخطوات اللي اتبعتلك.'} آخر مزامنة: ${m.last?new Date(m.last).toLocaleString('ar-EG'):'لسه'} ${m.dirty?'| فيه تعديلات متترفعتش':''}</p>
@@ -1306,7 +1319,7 @@ function synCard(){const m=synMeta();return `<div class="card"><h2>مزامنة 
 <div class="row" style="margin-top:8px;border-top:1px dashed #ccc;padding-top:8px"><span>ملفات الشركة الخاصة (دليل الموردين وقوالب الشركات):</span><button class="b o" onclick="document.getElementById('privupd').click()">تحديث private_pack.json</button><input type="file" id="privupd" accept=".json" style="display:none" onchange="privUpdate(this)"></div></div>`}
 /* lock-screen link: new device pulls the encrypted data from Drive before login */
 function syncLockLink(inner){if(inner.indexOf('id="lu"')<0)return '';return `<div style="margin-top:14px;border-top:1px solid #ddd;padding-top:10px"><a href="#" onclick="synNewDevice();return false" style="font-size:13px">☁ جهاز جديد؟ سجّل دخول جوجل وهات بياناتي من درايف</a><div id="synlk" class="muted" style="font-size:12px"></div></div>`}
-async function synNewDevice(cidArg){const lk=t=>{const e=document.getElementById('synlk');if(e)e.textContent=t};try{if(cidArg&&String(cidArg).trim())synSetCid(cidArg);let m=synMeta();if(!m.cid){const c=prompt('الصق الـClient ID (من إعداد جوجل):');if(!c)return;synSetCid(c)}
+async function synNewDevice(cidArg){const lk=t=>{const e=document.getElementById('synlk');if(e)e.textContent=t};try{if(cidArg&&String(cidArg).trim())synSetCid(cidArg);let m=synMeta();if(!m.cid){if(!synAskCid())return;m=synMeta()}
   const db=usersDb();if(db&&db.users&&db.users.length&&!confirm('الجهاز ده فيه بيانات متسجلة بالفعل. تنزيل درايف هيستبدلها. تكمل؟'))return;lk('بيسجل دخول جوجل...');await synEnsure(true);lk('بيدور على نسخة...');const list=await drList();const {j}=await synRemoteHead(list);if(!j)return lk('مفيش نسخة على درايف بالحساب ده.');
   await synPullApply(j,list);lk('اتنزّلت ✓ ادخل بنفس اسم المستخدم وكلمة السر.');showLogin()}catch(e){lk(e.message||String(e))}}
 
@@ -1599,7 +1612,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612081845';
+const BUILD_ID='202612081855';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
