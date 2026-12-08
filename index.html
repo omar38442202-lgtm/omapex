@@ -693,7 +693,7 @@ async function putFile(id,blob){const db=await idbp;let rec=blob;if(DK){const bu
 async function getFile(id){const db=await idbp;const v=await new Promise((res,rej)=>{const q=db.transaction('f').objectStore('f').get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});if(v&&v.enc){return new Blob([await aesDec(DK,v)],{type:v.type})}return v}
 async function migrateIdb(){try{const db=await idbp;const keys=await new Promise(r=>{const q=db.transaction('f').objectStore('f').getAllKeys();q.onsuccess=()=>r(q.result)});for(const k of keys){const v=await new Promise(r=>{const q=db.transaction('f').objectStore('f').get(k);q.onsuccess=()=>r(q.result)});if(v&&!v.enc&&v.arrayBuffer){await putFile(k,v)}}}catch(e){}}
 /* --- default state --- */
-function DEFSTATE(){return {rfqs:[],cur:null,baseCur:'EUR',fx:{EUR:1,USD:'',EGP:'',GBP:'',CNY:'',INR:'',TRY:'',AED:'',SAR:''},terms:{...DEF_TERMS},tab:'dash',companyDef:'platform',prof:{},people:[],customers:[]}}
+function DEFSTATE(){return {rfqs:[],cur:null,baseCur:'EUR',fx:{EUR:1,USD:'',EGP:'',GBP:'',CNY:'',INR:'',TRY:'',AED:'',SAR:''},terms:{...DEF_TERMS},tab:'dash',companyDef:'platform',prof:{},people:[],customers:[],side:[]}}
 function load(){return DEFSTATE()}
 function ensureS(){const d=DEFSTATE();for(const k in d)if(S[k]==null)S[k]=d[k];S.fx=Object.assign({},d.fx,S.fx);
  S.rfqs.forEach(r=>{cleanItems(r)});
@@ -1123,6 +1123,7 @@ render=function(){ensureS();themeApply();
  const m=document.getElementById('main');const sf=S.tab==='sf';document.getElementById('sfhost').style.display=sf?'block':'none';
  if(sf){m.innerHTML=sfExtractor();mountSF();return}
  if(S.tab==='inq'){m.innerHTML=tInq();return}
+ if(S.tab==='side'){m.innerHTML=tSide();return}
  const noR=['dash','set','lists','tpl','auth'];
  if(S.tab==='ord'){m.innerHTML=tOrd();return}if(S.tab==='rep'){m.innerHTML=tRep();return}if(S.tab==='ship'){m.innerHTML=tShip();return}
  if(S.tab==='dash'){m.innerHTML=tDash();return}
@@ -1584,7 +1585,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612081712';
+const BUILD_ID='202612081730';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 let UPD={shown:false,v:null};
 async function updCheck(){if(UPD.shown||(UPD.snooze&&Date.now()<UPD.snooze)||BUILD_ID.indexOf('@@')===0||!synHosted())return;
@@ -3704,4 +3705,86 @@ async function hostedLoad(){const els=[...document.querySelectorAll('script[data
  catch(err){msg.innerHTML='تعذر تحميل ملفات البرنامج ('+String(err.message||err)+'). لازم فولدر assets يتحط جنب index.html وتفتح البرنامج من لينك الموقع (مش من ملف).'; throw err}}
 hostedLoad().then(boot);
 </script>
-<script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}</script></body></html>
+<script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}</script>
+<script>
+/* ================= v8: مهام جانبية (شغل عارض من المدير مش مربوط باستفسار) ================= */
+const SIDE_PR=[['n','عادي'],['i','مهم'],['u','عاجل']];
+const SIDE_PRC={n:'#1f4e79',i:'#e08600',u:'#c62828'};
+const SIDE_REM=[['','بدون'],['1','يومي'],['2','كل يومين'],['7','أسبوعي']];
+function sideToday(){const d=new Date(),p=n=>String(n).padStart(2,'0');return p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()}
+function sideFmt(d){const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()}
+function sideList(){return (S&&Array.isArray(S.side))?S.side:[]}
+function sideEnsure(){if(!S)return;if(!Array.isArray(S.side))S.side=[];
+ S.side.forEach(t=>{if(!t.id)t.id=uid();if(t.done==null)t.done=0;if(t.pr==null)t.pr='n';if(t.rem==null)t.rem='';if(t.recv==null)t.recv=sideToday()})}
+function sideDays(t){const d=pDate(t&&t.due);return d?daysTo(d):null}
+function sideDue(){return sideList().filter(t=>!t.done&&sideDays(t)!==null&&sideDays(t)<=0)}
+function sideOver(){return sideList().filter(t=>!t.done&&sideDays(t)!==null&&sideDays(t)<0)}
+function sideSorted(){const open=[],done=[];sideList().forEach(t=>(t.done?done:open).push(t));
+ const k=t=>{const d=sideDays(t);return d===null?99999:d};
+ open.sort((a,b)=>k(a)-k(b)||String(a.text||'').localeCompare(String(b.text||'')));
+ done.sort((a,b)=>{const x=pDate(a.recv),y=pDate(b.recv);return (y?y.getTime():0)-(x?x.getTime():0)});
+ return {open:open,done:done}}
+function sideSet(id,f,v,soft){sideEnsure();const t=sideList().find(x=>x.id===id);if(!t)return;
+ if((f==='due'||f==='recv')&&String(v||'').trim()){const d=pDate(v);if(d)t[f]=sideFmt(d);else t[f]=String(v||'')}else t[f]=v;
+ save();if(!soft)render()}
+function sideNew(){sideEnsure();S.side.push({id:uid(),text:'',from:'',recv:sideToday(),due:'',pr:'n',rem:'',note:'',done:0});save();render()}
+function sideDel(id){if(!confirm('حذف المهمة دي؟'))return;S.side=sideList().filter(x=>x.id!==id);save();render()}
+function sideToggle(id){const t=sideList().find(x=>x.id===id);if(!t)return;t.done=t.done?0:1;t.doneAt=t.done?sideToday():'';save();render()}
+function sidePing(id){const t=sideList().find(x=>x.id===id);if(!t)return;t.ping=sideToday();save();render()}
+function sideRemDue(){const out=[];const now=new Date();now.setHours(0,0,0,0);
+ sideList().forEach(t=>{if(t.done)return;const iv=parseInt(t.rem,10);if(!(iv>0))return;
+  const b=pDate(t.ping||t.recv);const bd=b?new Date(b.getFullYear(),b.getMonth(),b.getDate()):now;
+  const days=Math.round((now-bd)/864e5);if(days>=iv)out.push({t:t,days:days})});
+ return out}
+function sideDaysLabel(d){if(d===null)return '<span class="muted">بدون ميعاد</span>';
+ if(d<0)return '<b style="color:#c62828">متأخر '+(-d)+' يوم</b>';
+ if(d===0)return '<b style="color:#b26a00">النهارده</b>';
+ if(d===1)return '<span style="color:#2e7d32">باقي يوم</span>';
+ return '<span style="color:#2e7d32">باقي '+d+' أيام</span>'}
+function sideRow(t,done){
+ const d=sideDays(t);const over=!done&&d!==null&&d<0;const today=!done&&d===0;
+ const bg=over?'#fdecea':(today?'#fff8e1':'');
+ const prc=SIDE_PRC[t.pr]||SIDE_PRC.n;
+ return '<tr style="'+(bg?'background:'+bg:'')+'">'
+ +'<td style="text-align:center;white-space:nowrap"><input type="checkbox" style="width:auto" '+(t.done?'checked':'')+' onchange="sideToggle(\''+t.id+'\')" title="خلصت"></td>'
+ +'<td style="min-width:240px"><textarea style="min-height:44px;width:100%" placeholder="المهمة" oninput="sideSet(\''+t.id+'\',\'text\',this.value,1)" onchange="sideSet(\''+t.id+'\',\'text\',this.value,1)">'+esc(t.text||'')+'</textarea></td>'
+ +'<td><input style="width:130px" placeholder="مين طلبها" value="'+esc(t.from||'')+'" oninput="sideSet(\''+t.id+'\',\'from\',this.value,1)" onchange="sideSet(\''+t.id+'\',\'from\',this.value,1)"></td>'
+ +'<td><input style="width:96px" dir="ltr" placeholder="يوم-شهر-سنة" value="'+esc(t.recv||'')+'" onchange="sideSet(\''+t.id+'\',\'recv\',this.value)"></td>'
+ +'<td><input style="width:96px" dir="ltr" placeholder="يوم-شهر-سنة" value="'+esc(t.due||'')+'" onchange="sideSet(\''+t.id+'\',\'due\',this.value)"></td>'
+ +'<td><select onchange="sideSet(\''+t.id+'\',\'pr\',this.value)" style="border-right:4px solid '+prc+'">'+SIDE_PR.map(p=>'<option value="'+p[0]+'" '+(t.pr===p[0]?'selected':'')+'>'+p[1]+'</option>').join('')+'</select></td>'
+ +'<td><select onchange="sideSet(\''+t.id+'\',\'rem\',this.value)">'+SIDE_REM.map(r=>'<option value="'+r[0]+'" '+(String(t.rem||'')===r[0]?'selected':'')+'>'+r[1]+'</option>').join('')+'</select></td>'
+ +'<td style="min-width:180px"><textarea style="min-height:44px;width:100%" placeholder="ملاحظات" oninput="sideSet(\''+t.id+'\',\'note\',this.value,1)" onchange="sideSet(\''+t.id+'\',\'note\',this.value,1)">'+esc(t.note||'')+'</textarea></td>'
+ +'<td style="text-align:center;white-space:nowrap">'+(done?'<span class="muted">خلصت</span>':sideDaysLabel(d))+'</td>'
+ +'<td><button class="b o s" onclick="sideDel(\''+t.id+'\')" title="حذف">🗑</button></td></tr>'}
+function sideTable(list,done){
+ if(!list.length)return '<p class="muted">'+(done?'مفيش مهام خلصت.':'مفيش مهام. دوس "+ مهمة جديدة" وزوّد اللي مديرك طلبه منك.')+'</p>';
+ return '<div class="scroll"><table><tr><th>تم</th><th>المهمة</th><th>مين طلبها</th><th>تاريخ الاستلام</th><th>الميعاد</th><th>الأولوية</th><th>التذكير</th><th>ملاحظات</th><th>المتبقي</th><th></th></tr>'+list.map(t=>sideRow(t,done)).join('')+'</table></div>'}
+function tSide(){sideEnsure();
+ const s=sideSorted(),over=sideOver().length,dueT=sideDue().length,openN=s.open.length,rem=sideRemDue();
+ let h='<div class="card"><h2>مهام جانبية</h2>'
+ +'<p class="muted">شغل عارض جالك من مديرك أو زميل ومش مربوط باستفسار ولا طلب تسعير. سجّله هنا، حدّد الميعاد والتذكير، وعلّم عليه لما يخلص.</p>'
+ +'<div class="row" style="margin-bottom:8px"><button class="b g" onclick="sideNew()">+ مهمة جديدة</button>'
+ +'<span class="muted">مفتوح: <b>'+openN+'</b> · متأخر: <b style="color:#c62828">'+over+'</b> · مستحق النهارده: <b style="color:#b26a00">'+(dueT-over)+'</b></span></div>';
+ if(rem.length){h+='<div style="background:#fff3cd;border:1px solid #e6cf7a;color:#3d3000;padding:12px 14px;border-radius:8px;margin-bottom:12px;font-size:14px"><b>⏰ '+rem.length+' مهمة معادها تفتكرها النهارده:</b>'
+  +rem.map(x=>'<div style="margin:4px 0">• '+esc((x.t.text||'').slice(0,90)||'بدون وصف')+(x.t.from?' — من '+esc(x.t.from):'')+(x.t.due?' — ميعادها '+esc(x.t.due):'')+' <span class="muted">(تذكير كل '+esc((SIDE_REM.find(r=>r[0]===String(x.t.rem))||['','?'])[1])+')</span> <button class="b s" onclick="sidePing(\''+x.t.id+'\')">شفتها</button></div>').join('')+'</div>'}
+ if(over){h+='<div style="background:#c62828;color:#fff;padding:12px 14px;border-radius:8px;margin-bottom:12px;font-size:14px"><b>⚠ '+over+' مهمة عدّى ميعادها:</b>'
+  +sideOver().map(t=>'<div style="margin:4px 0">• '+esc((t.text||'').slice(0,90)||'بدون وصف')+(t.from?' — من '+esc(t.from):'')+' — كان المفروض '+esc(t.due)+' (عدّى '+(-sideDays(t))+' يوم)</div>').join('')+'</div>'}
+ h+='<h2 style="margin-top:10px">المهام المفتوحة</h2>'+sideTable(s.open,false);
+ h+='<div class="row" style="margin-top:14px;align-items:center"><button class="b o s" onclick="S.sideShowDone=S.sideShowDone?0:1;save();render()">'+(S.sideShowDone?'▲ اخفي اللي خلص':'▼ اللي خلص ('+s.done.length+')')+'</button></div>';
+ if(S.sideShowDone)h+='<h2 style="margin-top:10px">خلصت</h2>'+sideTable(s.done,true);
+ h+='</div>';
+ return h}
+/* ---- wiring: التبويب + البادج + الرندر ---- */
+if(!ALLTABS.some(t=>t[0]==='side')){const i=ALLTABS.findIndex(t=>t[0]==='dash');ALLTABS.splice(i<0?0:i+1,0,['side','مهام جانبية'])}
+const _roleEnsureSide=roleEnsure;
+roleEnsure=function(){_roleEnsureSide();
+ try{Object.keys(S.roleCfg||{}).forEach(k=>{const c=S.roleCfg[k];if(c&&Array.isArray(c.tabs)&&!c.tabs.includes('side'))c.tabs.splice(1,0,'side')})}catch(e){}};
+const _navOrderSide=navOrder;
+navOrder=function(){const o=_navOrderSide();if(!o.includes('side')){const i=o.indexOf('dash');o.splice(i<0?0:i+1,0,'side')}return o};
+function sideBadge(){try{const n=sideDue().length;const b=document.querySelector('#nav button[onclick*="side"]');if(!b)return;const old=b.querySelector('.sideb');if(!n){if(old)old.remove();return}
+ if(old){if(old.textContent!==String(n))old.textContent=n;return}
+ const sp=document.createElement('span');sp.className='sideb';sp.style.cssText='background:#c62828;color:#fff;border-radius:9px;padding:0 6px;margin-inline-start:5px;font-size:11px;display:inline-block';sp.textContent=n;b.appendChild(sp)}catch(e){}}
+const _renderSide=render;
+render=function(){_renderSide();try{sideBadge()}catch(e){}};
+</script>
+</body></html>
