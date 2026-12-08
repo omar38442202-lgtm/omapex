@@ -857,7 +857,9 @@ const pfield=(pid,k)=>{const o=(S.prof[pid]||{}).fields;return o&&o[k]!=null?o[k
 const pterm=(pid,k)=>{const o=(S.prof[pid]||{}).terms;if(o&&o[k]!=null)return o[k];const t=PDEF[pid].terms.find(x=>x[0]===k);return t?t[2]:''};
 function T(k){const r=R();return r.tech[k]!=null?r.tech[k]:pterm(rpid(r),k)}
 let PRDOCS=null;let PRIV={};
-async function loadDocZip(pid,kind){return JSZip.loadAsync(PRDOCS[pid][kind].docx,{base64:true})}
+async function loadDocZip(pid,kind){const d=PRDOCS&&PRDOCS[pid]&&PRDOCS[pid][kind]&&PRDOCS[pid][kind].docx;
+ if(!d)throw new Error('قالب شركة '+(PDEF[pid]?PDEF[pid].label:pid)+' ('+kind+') مش موجود على الجهاز. استورد private_pack.json اللي فيه قوالب الشركة من الإعدادات ← ملفات الشركة الخاصة.');
+ return JSZip.loadAsync(d,{base64:true})}
 const fillTok=(xml,m)=>xml.replace(/@@(\w+)@@/g,(a,k)=>m[k]!=null?xe(m[k]):'');
 function paraSplit(xml){return xml.split(/(<w:p[ >][\s\S]*?<\/w:p>)/)}
 function setParaXml(p,text){const rp=(p.match(/<w:r[ >][\s\S]*?<w:rPr>([\s\S]*?)<\/w:rPr>/)||p.match(/<w:pPr>[\s\S]*?<w:rPr>([\s\S]*?)<\/w:rPr>/)||[0,''])[1];let s=p.replace(/<w:r[ >][\s\S]*?<\/w:r>/g,'').replace(/<w:proofErr[^>]*\/>/g,'');return s.replace('</w:p>','<w:r><w:rPr>'+rp+'</w:rPr><w:t xml:space="preserve">'+xe(text)+'</w:t></w:r></w:p>')}
@@ -1316,7 +1318,7 @@ function synCard(){const m=synMeta();return `<div class="card"><h2>مزامنة 
 <p id="synst" class="muted">${esc(SYN.msg||'')}</p>
 <p class="muted">${synHosted()?'تمام: البرنامج مفتوح من لينك https.':'<b style="color:#c62828">البرنامج مفتوح من ملف على الجهاز.</b> تسجيل دخول جوجل بيشتغل بس من لينك الموقع (Netlify). شوف الخطوات اللي اتبعتلك.'} آخر مزامنة: ${m.last?new Date(m.last).toLocaleString('ar-EG'):'لسه'} ${m.dirty?'| فيه تعديلات متترفعتش':''}</p>
 <p class="muted">لو اتعدل من جهازين في نفس الوقت، البرنامج بيسألك تحتفظ بأنهي نسخة ومبيمسحش حاجة لوحده. اعمل نسخة احتياطية بشكل دوري برضه.</p>
-<div class="row" style="margin-top:8px;border-top:1px dashed #ccc;padding-top:8px"><span>ملفات الشركة الخاصة (دليل الموردين وقوالب الشركات):</span><button class="b o" onclick="document.getElementById('privupd').click()">تحديث private_pack.json</button><input type="file" id="privupd" accept=".json" style="display:none" onchange="privUpdate(this)"></div></div>`}
+<div class="row" style="margin-top:8px;border-top:1px dashed #ccc;padding-top:8px"><span>ملفات الشركة الخاصة (دليل الموردين وقوالب الشركات):</span><button class="b o" onclick="document.getElementById('privupd').click()">تحديث private_pack.json</button><button class="b o" onclick="privExportStored()" title="احتفظ بنسخة من الملف اللي على الجهاز">تنزيل نسخة من الملف</button><input type="file" id="privupd" accept=".json" style="display:none" onchange="privUpdate(this)"></div></div>`}
 /* lock-screen link: new device pulls the encrypted data from Drive before login */
 function syncLockLink(inner){if(inner.indexOf('id="lu"')<0)return '';return `<div style="margin-top:14px;border-top:1px solid #ddd;padding-top:10px"><a href="#" onclick="synNewDevice();return false" style="font-size:13px">☁ جهاز جديد؟ سجّل دخول جوجل وهات بياناتي من درايف</a><div id="synlk" class="muted" style="font-size:12px"></div></div>`}
 async function synNewDevice(cidArg){const lk=t=>{const e=document.getElementById('synlk');if(e)e.textContent=t};try{if(cidArg&&String(cidArg).trim())synSetCid(cidArg);let m=synMeta();if(!m.cid){if(!synAskCid())return;m=synMeta()}
@@ -1332,10 +1334,32 @@ function privApply(j){document.getElementById('prof-docs').textContent=j.prof;do
 async function privUpdate(i){const f=i.files[0];if(!f)return;i.value='';try{const t=await f.text();const j=JSON.parse(t);if(!j||j.v!==2||!j.prof||!j.sf||!j.pdef)throw new Error('الملف ده مش private_pack.json الصح (لازم v2)');await putFile('private_pack',new Blob([t],{type:'application/json'}));privApply(j);
  try{const h=document.getElementById('sfhost');if(h)h.innerHTML='';if(typeof SUGSF!=='undefined'){SUGSF.tried=false;SUGSF.rows=0}if(typeof SUGC!=='undefined')SUGC={key:null,data:null};mountSF()}catch(e){}
  render();toast('اتحدّثت ملفات الشركة الخاصة ✓');setTimeout(()=>toast(''),2500)}catch(e){alert(e.message||String(e))}}
+function defPack(){/* ملف افتراضي صالح (v2) عشان البوابة ما تقفلش حد بره برنامجه لو الملف ضاع */
+ const terms=[['prices','الأسعار','', 'PRICES'],['validity','صلاحية العرض','','VALIDITY'],['payment','الدفع','','PAYMENT'],['delivery','مدة التسليم','','DELIVERY']];
+ const pdef={platform:{label:'شركتي',fields:{nameEn:'',fromName:'',signerEn:'',titleEn:'',companyAr:'',titleAr:'',signAr:''},terms:terms}};
+ const prof={platform:{tech:{docx:'',tpl:{}},auth:{docx:'',tpl:{}}}};
+ const sf='<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>دليل الموردين</title></head><body style="font-family:Tahoma;padding:18px"><h2>دليل الموردين فاضي</h2><p>ده ملف شركة افتراضي. عشان يبقى عندك دليل الموردين وقوالب الشركات (الختم والتوقيع)، استورد private_pack.json من الإعدادات ← ملفات الشركة الخاصة.</p></body></html>';
+ return {v:2,prof:JSON.stringify(prof),sf:sf,pdef:JSON.stringify(pdef),pv:{hd:'',ft:''},mycos:'[]',signer:'',packV:(typeof PACK_V!=='undefined'?PACK_V:'')}}
+async function privDefault(){
+ try{
+  const j=defPack(),t=JSON.stringify(j);
+  await putFile('private_pack',new Blob([t],{type:'application/json'}));
+  const l=document.getElementById('lock');if(l)l.remove();
+  try{privApply(j)}catch(x){}
+  window._privRes&&window._privRes();
+  setTimeout(()=>{toast('فتحت بملف افتراضي: كمّل بيانات شركتك من تبويب «قوالب الشركات»، واستورد قوالبك من الإعدادات لما تبقى جاهزة');setTimeout(()=>toast(''),9000)},700);
+ }catch(e){const el=document.getElementById('perr');if(el)el.textContent=String(e&&e.message||e)}
+}
+async function privExportStored(){
+ let b=null;try{b=await getFile('private_pack')}catch(x){}
+ if(!b){toast('مفيش ملف شركة مخزّن على الجهاز ده');setTimeout(()=>toast(''),4000);return}
+ const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='private_pack.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
 async function privGate(){const e=document.getElementById('prof-docs');if(!e||!e.dataset.private||_privDone)return;
- for(;;){let b=null;try{b=await getFile('private_pack')}catch(x){}
-  if(b){try{privApply(JSON.parse(await b.text()));return}catch(x){}}
-  await new Promise(res=>{window._privRes=res;lockCard(`<h2 style="margin:0 0 6px;color:#1f4e79">ملفات الشركة الخاصة</h2><p>علشان الموقع عام على الإنترنت، دليل الموردين وقوالب الشركات (الأختام والتوقيع) <b>مش موجودين عليه</b>. اختار الملف <b>private_pack.json</b> اللي معاك على الجهاز (مرة واحدة). هيتخزن مشفّر عندك، ولو المزامنة شغالة بيتنقل لباقي أجهزتك.</p><input type="file" accept=".json" onchange="privImport(this)"><p id="perr" style="color:#c62828"></p>`)})}}
+ for(;;){let b=null,bad=false;try{b=await getFile('private_pack')}catch(x){}
+  if(b){try{privApply(JSON.parse(await b.text()));return}catch(x){bad=true}}
+  const recov=bad?`<div class="note" style="margin:8px 0"><b>الملف المخزّن على الجهاز مش مقروء.</b> تقدر تنزّله وتحتفظ بيه قبل أي حاجة: <button class="b o" onclick="privExportStored()">تنزيل الملف المخزّن</button></div>`:'';
+  await new Promise(res=>{window._privRes=res;lockCard(`<h2 style="margin:0 0 6px;color:#1f4e79">ملفات الشركة الخاصة</h2><p>علشان الموقع عام على الإنترنت، دليل الموردين وقوالب الشركات (الأختام والتوقيع) <b>مش موجودين عليه</b>. اختار الملف <b>private_pack.json</b> اللي معاك على الجهاز (مرة واحدة). هيتخزن مشفّر عندك، ولو المزامنة شغالة بيتنقل لباقي أجهزتك.</p>${recov}<input type="file" accept=".json" onchange="privImport(this)"><p id="perr" style="color:#c62828"></p><p class="muted" style="margin-top:10px">مش لاقي الملف؟ <button class="b g" onclick="privDefault()">افتح بملف افتراضي</button> وتكمّل بيانات شركتك بعد كده من جوه البرنامج.</p>`)})}}
 async function privImport(i){const f=i.files[0];if(!f)return;const er=m=>{const e=document.getElementById('perr');if(e)e.textContent=m};try{const t=await f.text();const j=JSON.parse(t);if(!j||j.v!==2||!j.prof||!j.sf||!j.pdef)throw new Error('الملف ده مش private_pack.json الصح (لازم النسخة الجديدة v2)');JSON.parse(j.prof);JSON.parse(j.pdef);await putFile('private_pack',new Blob([t],{type:'application/json'}));const e=document.getElementById('lock');if(e)e.remove();window._privRes&&window._privRes()}catch(e){er(e.message||String(e))}}
 
 function showFirstRun(){lockCard(`<h2 style="margin:0 0 6px;color:#1f4e79">أهلاً بيك</h2><p class="muted">الجهاز ده جديد. لو في بيانات متحفوظة على جوجل درايف (من جهاز تاني)، حطّ الـClient ID وسجّل دخول جوجل وهننزّلها. الـClient ID بيدهولك المدير.</p>
@@ -1612,7 +1636,7 @@ function arPost(r,xml){return rLang(r)==='ar'?arDoc(xml,!!r.arDigits):xml}
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612081945';
+const BUILD_ID='202612081955';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
