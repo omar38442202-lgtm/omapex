@@ -2288,7 +2288,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121630';
+const BUILD_ID='202612121640';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -3006,7 +3006,7 @@ function supaSesSet(o){try{if(o)localStorage.setItem(SUPA_SES,JSON.stringify(o))
 function supaAuthErr(e){
  const t=((e&&(e.message||e.msg||e.error_description))||'')+' '+((e&&(e.code||e.error_code))||'')+' '+((e&&e.status)||'');
  if(/invalid[_ ]login|invalid[_ ]credentials|invalid grant/i.test(t))return new Error('الإيميل أو كلمة السر غلط.');
- if(/email[_ ]not[_ ]confirmed|not confirmed/i.test(t))return new Error('الإيميل لسه مش متأكد. افتح الرسالة اللي جت من Supabase واضغط التأكيد، وبعدين سجّل الدخول.');
+ if(/email[_ ]not[_ ]confirmed|not confirmed/i.test(t))return new Error('الحساب موجود بس الإيميل لسه مش متأكد (مش كلمة سر غلط). افتح رسالة Supabase اللي على إيميلك واضغط التأكيد مرة واحدة، وبعدين سجّل الدخول. لو مالقيتش الرسالة شوف فولدر Spam.');
  if(/user[_ ]already[_ ]registered|already[_ ]registered|already exists/i.test(t))return new Error('الإيميل ده معمول عليه حساب قبل كده. استخدم "دخول" بدل "إنشاء حساب".');
  if(/signups?[_ ]?not[_ ]?allowed|signup[_ ]disabled/i.test(t))return new Error('التسجيل بالإيميل مقفول في المشروع. افتح لوحة Supabase ← Authentication ← Sign In / Providers ← Email، وفعّل Email.');
  if(/password/i.test(t)&&/least|short|weak/i.test(t))return new Error('كلمة السر ضعيفة. لازم 6 حروف على الأقل.');
@@ -3022,7 +3022,7 @@ async function supaAuthCall(path,body){
 }
 function supaSesFrom(j,email){const now=Date.now();return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:now+(((+j.expires_in||3600)-60)*1000),uid:(j.user&&j.user.id)||'',email:email||((j.user&&j.user.email)||'')}}
 async function supaSignUp(email,pass){const j=await supaAuthCall('signup',{email,password:pass});
- if(!j.access_token)throw new Error('اتعمل الحساب، بس Supabase بيطلب تأكيد الإيميل الأول. افتح رسالة التأكيد وبعدين سجّل الدخول.');
+ if(!j.access_token)throw new Error('اتعمل الحساب ✓ — ناقص خطوة واحدة: Supabase بعتلك رسالة تأكيد على الإيميل. افتحها واضغط التأكيد (شوف Spam لو مش لاقيها)، وبعدين ارجع هنا ودوس "دخول" بنفس الإيميل وكلمة السر.');
  const ses=supaSesFrom(j,email);supaSesSet(ses);SUPA.tok=ses.access_token;return ses}
 async function supaSignIn(email,pass){const j=await supaAuthCall('token?grant_type=password',{email,password:pass});
  const ses=supaSesFrom(j,email);supaSesSet(ses);SUPA.tok=ses.access_token;return ses}
@@ -3832,6 +3832,7 @@ function supaCard(){const m=supaMeta();const ses=supaSesGet();const mail=ses&&se
 <button class="b o" onclick="supaUiAuth('up')">إنشاء حساب</button>
 <button class="b o" onclick="supaUiOut()">خروج</button></div>
 <p class="muted" style="margin:2px 0">الحالة: ${state}</p>
+<p class="muted" style="margin:0 0 4px">لو ظهرتلك رسالة تأكيد الإيميل بعد "إنشاء حساب": ده طبيعي — افتح رسالة Supabase على إيميلك واضغط التأكيد مرة واحدة، وبعدين دوس "دخول". ولو الدخول اترفض، الرسالة بتقولك الفرق بين كلمة سر غلط وحساب لسه مش متأكد.</p>
 <div class="row"><label>طريقة المزامنة<select onchange="supaSetMode(this.value)">
 <option value="both"${m.mode==='both'?' selected':''}>Supabase + درايف احتياطي (مقترح)</option>
 <option value="supa"${m.mode==='supa'?' selected':''}>Supabase بس</option>
