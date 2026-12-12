@@ -124,7 +124,7 @@ body.dark tr.stman td input{background:#2a2410}
 <header><h1><span style="display:inline-flex;align-items:center;gap:10px;direction:ltr"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImdDIiB4MT0iMCIgeTE9IjEiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMGY3NjZlIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjJkM2VlIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNDgiIGZpbGw9InVybCgjZ0MpIi8+PHBvbHlsaW5lIHBvaW50cz0iMjQsNzIgNTAsMjQgNzYsNzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIzOCw3MiA1MCw1MiA2Miw3MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGIzYjRhIiBzdHJva2Utb3BhY2l0eT0iLjU1IiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMjQiIHI9IjYiIGZpbGw9IiNmZGU2OGEiLz48L3N2Zz4=" width="38" height="38" alt="OM Apex" style="display:block"><span style="font-family:Segoe UI,DejaVu Sans,Arial;font-size:24px;letter-spacing:5px;line-height:1;direction:ltr;unicode-bidi:isolate;white-space:nowrap"><span style="font-weight:300;color:#fff">OM</span> <span style="font-weight:800;color:#67e8f9">APEX</span></span></span></h1>
 <label style="color:#fff">طلب التسعير الحالي<select id="cur" onchange="setCur(this.value)"></select></label>
 <button class="b g" onclick="newRfq()">+ طلب تسعير جديد</button>
-<span class="muted" style="color:#cfe0f0" id="saved"></span><span id="who" class="muted" style="color:#cfe0f0"></span><span id="olng"></span><button class="b o s" onclick="lockNow()" title="قفل البرنامج">🔒 قفل</button></header>
+<span class="muted" style="color:#cfe0f0" id="saved"></span><button class="b o s" id="bkbtn" onclick="exportBackup(true)" title="نسخة احتياطية مشفّرة بملف باسم التاريخ والنسخة">💾 نسخة احتياطية</button><span id="who" class="muted" style="color:#cfe0f0"></span><span id="olng"></span><button class="b o s" onclick="lockNow()" title="قفل البرنامج">🔒 قفل</button></header>
 <nav id="nav"></nav>
 <main id="main"></main>
 <div id="sfhost" style="display:none;padding:16px;max-width:1500px;margin:auto"></div>
@@ -1334,14 +1334,19 @@ function askTxt(msg,def){return new Promise(res=>{
 })}
 /* --- encrypted backups --- */
 function bkAcctMeta(){const db=usersDb();if(!db||!db.users||!db.users.length)return null;const u=(ME&&db.users.find(x=>x.name===ME.name))||db.users[0];return {name:u.name,role:u.role}}
+function bkStamp(){const d=new Date(),p2=n=>String(n).padStart(2,'0');
+ return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())}
+function bkFileName(kind){return 'OM-Apex-backup_'+bkStamp()+'_v'+(typeof BUILD_ID==='string'?BUILD_ID:'')+'_'+kind+'.json'}
 async function exportBackup(enc){await flush();
  if(!enc){if(!confirm('النسخة دي من غير تشفير وفيها أرقام بطاقات (لو خزنتها) وبيانات العملاء. متأكد؟'))return;
-  dl(new Blob([JSON.stringify({rfqbak:3,plain:1,acct:bkAcctMeta(),S})],{type:'application/json'}),'om_apex_backup_plain.json');return}
+  dl(new Blob([JSON.stringify({rfqbak:3,plain:1,acct:bkAcctMeta(),S})],{type:'application/json'}),bkFileName('plain'));return}
  const p=await askTxt('اكتب كلمة سر للنسخة الاحتياطية (هتحتاجها وقت الاستيراد):');if(!p||p.length<6)return alert('كلمة السر 6 حروف على الأقل');
  const salt=crypto.getRandomValues(new Uint8Array(16));const k=await kdf(p,salt,KITER);
  const body={rfqbak:3,S,acct:bkAcctMeta(),users:usersDb(),enc:localStorage.getItem(EK)};
  const o=await aesEnc(k,te.encode(JSON.stringify(body)));
- dl(new Blob([JSON.stringify({rfqbak:3,salt:B64.enc(salt),iter:KITER,...o})],{type:'application/json'}),'om_apex_backup_encrypted.json')}
+ const nm=bkFileName('enc');
+ dl(new Blob([JSON.stringify({rfqbak:3,salt:B64.enc(salt),iter:KITER,...o})],{type:'application/json'}),nm);
+ try{const e=document.getElementById('saved');if(e){e.textContent='اتعملت نسخة: '+nm;setTimeout(()=>{if(e.textContent&&e.textContent.indexOf('اتعملت نسخة')===0)e.textContent=''},9000)}}catch(e){}}
 async function impBk(i){const f=i.files[0];if(!f)return;try{
  let j=JSON.parse(await f.text());
  if(j&&(j.rfqbak===2||j.rfqbak===3)&&j.salt&&j.ct){const p=await askTxt('كلمة سر النسخة الاحتياطية:');if(!p)return;
