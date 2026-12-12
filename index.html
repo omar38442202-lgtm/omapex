@@ -2217,7 +2217,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121425';
+const BUILD_ID='202612121435';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -3087,6 +3087,7 @@ async function isoFlow(blob){const {f,idoc}=await isoIframe();
 function isoTableShell(tbl,thead){const t=tbl.cloneNode(false);const cg=tbl.querySelector('colgroup');if(cg)t.appendChild(cg.cloneNode(true));
  const tb=thead?thead.cloneNode(true):null;if(tb)t.appendChild(tb);else{const tb2=tbl.tBodies[0];if(tb2){const b=document.createElement('tbody');t.appendChild(b)}}return t}
 async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=fl;
+ const FTRD=48; /* مسافة الفوتر من تحت الصفحة (زي w:footer في القالب) */
  const build=()=>{idoc.querySelectorAll('.isopage').forEach(p=>p.remove());
   const pages=[];
   const mk=()=>{const p=idoc.createElement('section');p.className='docx isopage';
@@ -3100,17 +3101,17 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
     fl.anchors.forEach(a=>{if(!a.dataUrl)return;const im=idoc.createElement('img');
      const pTop=(fl.hdrParas&&fl.hdrParas[a.para]!=null)?fl.hdrParas[a.para]:0;
      im.setAttribute('src',a.dataUrl);
-     im.style.cssText='position:absolute;left:'+(padL+a.offH)+'px;top:'+(hTop+pTop+a.offV)+'px;width:'+a.w+'px;height:'+a.h+'px;opacity:0.10;filter:grayscale(30%)';
+     im.style.cssText='position:absolute;left:'+(padL+a.offH)+'px;top:'+(hTop+pTop+a.offV)+'px;width:'+a.w+'px;height:'+a.h+'px;opacity:0.07;filter:grayscale(35%)';
      bg.appendChild(im)})}
    if(hdr){const h=hdr.cloneNode(true);h.style.margin='0';p.appendChild(h)}
    const c=idoc.createElement('div');c.className='isocont';p.appendChild(c);
-   if(ftr){const fo=ftr.cloneNode(true);fo.style.cssText='position:absolute;left:'+padL+'px;width:'+(W-padL-padR)+'px;bottom:'+padB+'px;margin:0';p.appendChild(fo)}
+   if(ftr){const fo=ftr.cloneNode(true);fo.style.cssText='position:absolute;left:'+padL+'px;width:'+(W-padL-padR)+'px;bottom:'+FTRD+'px;margin:0';p.appendChild(fo)}
    const pn=idoc.createElement('div');pn.className='pgfoot';
    pn.style.cssText='position:absolute;right:0;bottom:2px;font:9px/1.2 Arial,Helvetica,sans-serif;color:#666';
    p.appendChild(pn);
    idoc.body.appendChild(p);pages.push(p);return c};
   const hH=hdr?hdr.getBoundingClientRect().height:0,fH=ftr?ftr.getBoundingClientRect().height:0;
-  const avail=Math.max(160,H-padT-padB-hH-fH-18);
+  const avail=Math.max(160,H-Math.max(padB,FTRD+fH)-padT-hH-18);
   const over=()=>cont.getBoundingClientRect().height>avail+1;
   let cont=mk();
   const blocks=[...art.children].filter(e=>e.tagName!=='HEADER'&&e.tagName!=='FOOTER');
@@ -3142,7 +3143,7 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
  pages.forEach(p=>{try{const w=idoc.defaultView;[...p.querySelectorAll('*')].forEach(el=>{const cs=w.getComputedStyle(el);
    if((cs.position==='absolute'||cs.position==='fixed')&&(el.tagName==='IMG'||el.tagName==='SVG'||el.querySelector('img,svg'))){el.style.zIndex='-1'}})}catch(e){}
   const hH=hdr?hdr.getBoundingClientRect().height:0,fH=ftr?ftr.getBoundingClientRect().height:0;
-  const c=p.querySelector('.isocont');const need=Math.ceil(padT+hH+(c?c.scrollHeight:0)+fH+padB+18);
+  const c=p.querySelector('.isocont');const need=Math.ceil(padT+hH+(c?c.scrollHeight:0)+fH+FTRD+18);
   if(need>H+2){p.__h=need;p.style.height=need+'px';p.style.overflow='visible'}else{p.__h=H}});
  const n=pages.length;pages.forEach((p,i)=>{const pn=p.querySelector('.pgfoot');if(pn)pn.textContent='Page '+(i+1)+' of '+n});
  return {pages,W,H}}
