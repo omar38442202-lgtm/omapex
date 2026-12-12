@@ -2226,7 +2226,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121530';
+const BUILD_ID='202612121540';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -3092,8 +3092,68 @@ async function isoFlow(blob){const {f,idoc}=await isoIframe();
   im.style.cssText='display:block;position:relative;left:0;top:0;width:'+W2+'px;height:'+H2+'px;max-width:none';
   if(par&&par.tagName==='DIV'&&(box.width<2||box.height<2)){par.style.cssText='display:block;position:relative;text-indent:0;width:'+W2+'px;height:'+H2+'px;left:0;top:0;margin:6px auto'}
  }catch(e){}});
+ try{isoFixSign(_art)}catch(e){}
+ {const A=(anch.list||[]).filter(x=>x.dataUrl&&x.w>0&&x.h>0);
+  if(A.length){const big=A.reduce((m,x)=>(x.w*x.h>(m.w*m.h)?x:m),A[0]);
+   try{const wi=new Image();wi.src=big.dataUrl;
+    await new Promise(r=>{wi.onload=r;wi.onerror=r});
+    const k=Math.min(1,(W*0.45)/big.w,(H*0.38)/big.h);
+    const w=Math.max(1,Math.round(big.w*k)),h=Math.max(1,Math.round(big.h*k));
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const cx=cv.getContext('2d');cx.globalAlpha=0.06;
+    try{cx.filter='grayscale(35%)'}catch(e){}
+    cx.drawImage(wi,0,0,w,h);
+    big.wmUrl=cv.toDataURL('image/png');big.wmW=w;big.wmH=h;
+   }catch(e){}}}
  return {f,idoc,W,H,padT:parseFloat(cs.paddingTop)||0,padB:parseFloat(cs.paddingBottom)||0,padL:parseFloat(cs.paddingLeft)||0,padR:parseFloat(cs.paddingRight)||0,
   hdr:sec.querySelector('header'),ftr:sec.querySelector('footer'),art:sec.querySelector('article')||sec,sec,anchors:anch.list,hdrParas}}
+/* بلوك التوقيع والختم: النص والصور على اليمين، والختم والتوقيع جنب بعض بمسافة واضحة، ومفيش تراكب */
+function isoFixSign(art){
+ try{
+  const blocks=[...art.children];
+  const norm=e=>(e.textContent||'').replace(/\s+/g,' ').trim();
+  const isTitle=e=>e.tagName==='P'&&/^(General Manager|المدير العام|Managing Director)$/i.test(norm(e));
+  let ti=blocks.findIndex(isTitle);
+  if(ti<0)return false;
+  let end=-1,imgsP=null;
+  for(let i=ti;i<Math.min(blocks.length,ti+8);i++){
+   const b=blocks[i];
+   if(b.querySelector('img')){end=i;imgsP=b;break}
+   if(b.tagName!=='P')break;
+  }
+  if(!imgsP)return false;
+  const doc=art.ownerDocument;
+  const wrap=doc.createElement('div');
+  wrap.className='iso-sign';
+  wrap.style.cssText='text-align:right;width:100%;margin:12px 0 0;page-break-inside:avoid;break-inside:avoid';
+  const box=doc.createElement('div');
+  box.style.cssText='display:inline-block;text-align:right;max-width:100%';
+  for(let i=ti;i<end;i++){
+   const b=blocks[i];const t=norm(b);if(!t)continue;
+   const p=b.cloneNode(true);
+   p.style.textAlign='right';p.style.margin='0 0 2px 0';p.style.padding='0';
+   box.appendChild(p);
+  }
+  const row=doc.createElement('div');
+  row.style.cssText='display:flex;justify-content:flex-end;align-items:flex-end;gap:22px;margin-top:12px';
+  [...imgsP.querySelectorAll('img')].forEach(im=>{
+   const r=im.getBoundingClientRect();
+   const w=r.width||im.naturalWidth||0,h=r.height||im.naturalHeight||0;
+   if(!w||!h)return;
+   const maxH=92;const k=h>maxH?maxH/h:1;
+   const holder=doc.createElement('div');
+   holder.style.cssText='display:block;width:'+Math.round(w*k)+'px;height:'+Math.round(h*k)+'px;flex:0 0 auto';
+   const c=im.cloneNode(true);
+   c.style.cssText='display:block;width:100%;height:100%;max-width:none;position:static;float:none';
+   holder.appendChild(c);row.appendChild(holder);
+  });
+  if(row.children.length)box.appendChild(row);
+  wrap.appendChild(box);
+  art.insertBefore(wrap,blocks[ti]);
+  for(let i=ti;i<=end;i++){const b=blocks[i];if(b&&b.parentNode===art)art.removeChild(b)}
+  return true;
+ }catch(e){return false}
+}
 function isoTableShell(tbl,thead){const t=tbl.cloneNode(false);const cg=tbl.querySelector('colgroup');if(cg)t.appendChild(cg.cloneNode(true));
  const tb=thead?thead.cloneNode(true):null;if(tb)t.appendChild(tb);else{const tb2=tbl.tBodies[0];if(tb2){const b=document.createElement('tbody');t.appendChild(b)}}return t}
 
@@ -3134,6 +3194,7 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
  const baseAvail=Math.max(160,H-Math.max(padB,FTRD+_fH)-padT-_hH-30);
 
  let mkPage=null;
+ const hdrSvg=!!(hdr&&hdr.querySelector('svg')&&hdr.querySelector('svg').querySelector('image'));
  const build=(av)=>{idoc.querySelectorAll('.isopage').forEach(p=>p.remove());
   const pages=[];
   const mk=()=>{const p=idoc.createElement('section');p.className='docx isopage';
@@ -3144,12 +3205,24 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
     p.appendChild(bg);
     let hTop=padT;
     if(hdr){const h0=hdr.cloneNode(true);h0.style.cssText='position:absolute;left:'+padL+'px;top:'+padT+'px;visibility:hidden';p.appendChild(h0);hTop=h0.getBoundingClientRect().top-p.getBoundingClientRect().top;h0.remove()}
-    fl.anchors.forEach(a=>{if(!a.dataUrl)return;const im=idoc.createElement('img');
-     const pTop=(fl.hdrParas&&fl.hdrParas[a.para]!=null)?fl.hdrParas[a.para]:0;
-     im.setAttribute('src',a.dataUrl);
-     im.style.cssText='position:absolute;left:'+(padL+a.offH)+'px;top:'+(hTop+pTop+a.offV)+'px;width:'+a.w+'px;height:'+a.h+'px;opacity:0.07;filter:grayscale(35%)';
-     bg.appendChild(im)})}
-   if(hdr){const h=hdr.cloneNode(true);h.style.margin='0';p.appendChild(h)}
+    const wm=(fl.anchors||[]).find(a=>a.wmUrl);
+    if(wm&&!hdrSvg){
+     /* الووترمارك خلفية الصفحة: مرة واحدة، في النص أفقيًا، ورا كل المحتوى، وبتتطبع مع الصفحة */
+     p.style.backgroundImage='url("'+wm.wmUrl+'")';
+     p.style.backgroundRepeat='no-repeat';
+     p.style.backgroundPosition='center '+Math.round(H*0.12)+'px';
+     p.style.backgroundSize=wm.wmW+'px '+wm.wmH+'px';
+     try{p.style.webkitPrintColorAdjust='exact';p.style.printColorAdjust='exact'}catch(e){}}}
+   if(hdr){const h=hdr.cloneNode(true);h.style.margin='0';
+    const sv=h.querySelector('svg');
+    if(sv&&sv.querySelector('image')){
+     let sw=parseFloat(sv.getAttribute('width'))||0,sh=parseFloat(sv.getAttribute('height'))||0;
+     if(!sw){const m=/width:\s*([\d.]+)pt/.exec(sv.getAttribute('style')||'');if(m)sw=parseFloat(m[1])*96/72}
+     if(!sh){const m=/height:\s*([\d.]+)pt/.exec(sv.getAttribute('style')||'');if(m)sh=parseFloat(m[1])*96/72}
+     if(!sw||!sh){sw=Math.round(W*0.73);sh=Math.round(H*0.79)}
+     sv.style.cssText='position:absolute;left:50%;top:50%;margin:0;width:'+Math.round(sw)+'px;height:'+Math.round(sh)+'px;transform:translate(-50%,-50%);z-index:-1;pointer-events:none';
+    }
+    p.appendChild(h)}
    const c=idoc.createElement('div');c.className='isocont';p.appendChild(c);
    if(ftr){const fo=ftr.cloneNode(true);fo.style.cssText='position:absolute;left:'+padL+'px;width:'+(W-padL-padR)+'px;bottom:'+FTRD+'px;margin:0';p.appendChild(fo)}
    const pn=idoc.createElement('div');pn.className='pgfoot';
@@ -3195,7 +3268,27 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
   ps.forEach(p=>{try{const w=idoc.defaultView;[...p.querySelectorAll('*')].forEach(el=>{const cs=w.getComputedStyle(el);
     if((cs.position==='absolute'||cs.position==='fixed')&&(el.tagName==='IMG'||el.tagName==='SVG'||el.querySelector('img,svg'))){el.style.zIndex='-1'}})}catch(e){}
    p.__h=H});
-  const n=ps.length;ps.forEach((p,i)=>{const pn=p.querySelector('.pgfoot');if(pn)pn.textContent='Page '+(i+1)+' of '+n})};
+  const n=ps.length;ps.forEach((p,i)=>{const pn=p.querySelector('.pgfoot');if(pn)pn.textContent='Page '+(i+1)+' of '+n});
+  /* الووترمارك: في نص الصفحة، ورا المحتوى، وميقربش من بلوك التوقيع */
+  ps.forEach(p=>{try{
+   const im=p.querySelector('.isobg img[data-wm]');if(!im)return;
+   const pr=p.getBoundingClientRect();
+   const nw=parseFloat(im.getAttribute('data-nw'))||im.getBoundingClientRect().width||1;
+   const nh=parseFloat(im.getAttribute('data-nh'))||im.getBoundingClientRect().height||1;
+   const sig=p.querySelector('.iso-sign');
+   let limitY=H*0.86;
+   if(sig){const sr=sig.getBoundingClientRect();const st=sr.top-pr.top;if(st>60)limitY=Math.min(limitY,st-10)}
+   const top0=Math.round(padT*0.6);
+   const availH=Math.max(140,limitY-top0);
+   const k=Math.min(1,(W*0.5)/nw,availH/nh);
+   const w=Math.round(nw*k),h=Math.round(nh*k);
+   /* نحسم الصورة بالمقاس النهائي في canvas: الطباعة بتحترم مقاس الصورة نفسه مهما كان الـCSS */
+   try{const cv=idoc.createElement('canvas');cv.width=w;cv.height=h;
+    const cx=cv.getContext('2d');cx.drawImage(im,0,0,w,h);
+    im.setAttribute('src',cv.toDataURL('image/png'))}catch(e){}
+   im.setAttribute('width',w);im.setAttribute('height',h);
+   im.style.cssText='position:absolute;left:'+Math.round((W-w)/2)+'px;top:'+Math.round(top0+(availH-h)/2)+'px;width:'+w+'px;height:'+h+'px;opacity:0.06;filter:grayscale(35%)';
+  }catch(e){}})};
  /* التقسيم بيتظبط على سياق الرسم الفعلي (نفس الـwrapper اللي بيتحول صورة)، مش على سياق الـiframe:
     أي صفحة محتواها لامس الفوتر، آخر بلوك فيها بينزل أول الصفحة اللي بعدها */
  /* عناوين زي "Terms & Conditions:" / "Prices:" مينفعش تقف آخر صفحة لوحدها: بتنزل مع اللي بعدها */
@@ -3307,6 +3400,27 @@ async function docToPdfBlob(blob,prog){if(!window.PDFLib)throw new Error('مكت
 async function isoPrintPrepare(blob){
  const fl=await isoFlow(blob);let pages=[],W=794,H=1123;
  try{const r=await isoPaginate(fl);pages=r.pages;W=r.W;H=r.H}catch(e){try{fl.f.remove()}catch(x){};throw e}
+ /* الووترمارك المطبوع: نفس صورة القالب، في نص الصفحة، ورا المحتوى، ومش فوق بلوك التوقيع */
+ try{const FW=0.807,FH=0.541,FX=0.105,FY=0.155;
+  let k=1,bandC=null;
+  const sv0=(p0=>{const s2=[...p0.querySelectorAll('svg')].find(x=>x.querySelector('image'));return s2})(pages[0]);
+  const bw0=sv0?(parseFloat(sv0.style.width)||579):579, bh0=sv0?(parseFloat(sv0.style.height)||885):885;
+  const signPg=pages.find(pp=>pp.querySelector('.iso-sign'));
+  if(signPg&&sv0){
+   const pr=signPg.getBoundingClientRect();
+   const hd=signPg.querySelector('header');
+   const bandTop=(hd?hd.getBoundingClientRect().bottom-pr.top:0)+12;
+   const bandBot=signPg.querySelector('.iso-sign').getBoundingClientRect().top-pr.top-16;
+   const bandH=Math.max(60,bandBot-bandTop), bandW=W*0.9;
+   k=Math.min(1,bandH/(bh0*FH),bandW/(bw0*FW));
+   bandC=bandTop+bandH/2;
+  }
+  pages.forEach(pp=>{const sv=[...pp.querySelectorAll('svg')].find(x=>x.querySelector('image'));if(!sv)return;
+   const sw=Math.round(bw0*k),sh=Math.round(bh0*k);
+   const top=bandC!=null?(bandC-(FY+FH/2)*sh):Math.round(H*0.12);
+   const left=Math.round((W-sw)/2);
+   sv.style.cssText='position:absolute;left:'+left+'px;top:'+Math.round(top)+'px;margin:0;width:'+sw+'px;height:'+sh+'px;z-index:-1;pointer-events:none'});
+ }catch(e){}
  const styles=isoStyles(fl);
  let root=document.getElementById('printroot');
  if(!root){root=document.createElement('div');root.id='printroot';document.body.appendChild(root)}
