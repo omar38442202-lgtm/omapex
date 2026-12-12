@@ -1448,8 +1448,9 @@ async function buildTech(r){const pid=rpid(r);const tpl=PRDOCS[pid].tech.tpl;con
  const m={SUBJECT:r.subject,CLIENT:r.client,CLIENT2:r.clientShort?'“'+r.clientShort+'”':'',DATE:(String(r.tdate||'').trim()||todayStr()),INQ:r.no,FROMNAME:(rLang(r)==='ar'&&pfield(pid,'companyAr'))||pfield(pid,'fromName')||pfield(pid,'nameEn'),SIGNER:(rLang(r)==='ar'&&pfield(pid,'signAr'))||pfield(pid,'signerEn'),TITLE:(rLang(r)==='ar'&&pfield(pid,'titleAr'))||pfield(pid,'titleEn')};
  PDEF[pid].terms.forEach(t=>{m[t[3]]=T(t[0])});
  const rows=techItems(r).map(i=>tpl.rowTpl.replace('@@NO@@',()=>xe(i.no)).replace('@@QTY@@',()=>xe(i.qty)).replace('@@DESC@@',()=>(i.lines.length?i.lines:['']).map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join(''))).join('');
- const xml=tpl.head+fillTok(tpl.pre,m)+tpl.tblHead+rows+tpl.tblTail+fillTok(tpl.post,m);z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
+ const xml=tpl.head+fillTok(tpl.pre,m)+ISOPB+tpl.tblHead+rows+tpl.tblTail+fillTok(tpl.post,m);z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+const ISOPB='<w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p>';
 const techName=r=>'Technical offer'+(rLang(r)==='ar'?' AR':'')+' - '+(r.no||'draft').replace(/[^\w\-]/g,'_');
 function techCheck(r){const miss=[];if(!r.no)miss.push('رقم الاستفسار');if(!r.client)miss.push('العميل');if(!r.items.length)miss.push('البنود');return !miss.length||confirm('ناقص: '+miss.join('، ')+'. تكمل؟')}
 async function issueTech(){const r=R();if(!techCheck(r))return;dl(await buildTech(r),techName(r)+'.docx');r.techAt=todayStr();save()}
@@ -1545,7 +1546,7 @@ async function buildFin(r){const pid=rpid(r);const tpl=addFinCols(PRDOCS[pid].te
  altLines(r,F,cur,rLang(r)==='ar').forEach(l=>totL.push(l));totL.push(vatStatement(r));{const _sl=shipLine(r,rLang(r)==='ar');if(_sl)totL.push(_sl)}
  const totP=totL.map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join('');
  const fixT=s=>s.replace(/Technical\s+Offer/gi,'Financial Offer');
- const xml=tpl.head+fixT(fillTok(tpl.pre,m))+tpl.tblHead+rows+tpl.tblTail+totP+fixT(fillTok(tpl.post,m));z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
+ const xml=tpl.head+fixT(fillTok(tpl.pre,m))+ISOPB+tpl.tblHead+rows+tpl.tblTail+totP+fixT(fillTok(tpl.post,m));z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
 const finName=r=>'Financial offer'+(rLang(r)==='ar'?' AR':'')+' - '+(r.no||'draft').replace(/[^\w\-]/g,'_');
 function finCheck(r){const F=finTotals(r);if(!r.finSup)return alert('اختار المورد المختار الأول (أو "إدخال يدوي").'),false;
@@ -2217,7 +2218,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121500';
+const BUILD_ID='202612121510';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -3153,8 +3154,11 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
   const over=()=>low(cont)>av0+1;
   let cont=mk();
   const blocks=[...art.children].filter(e=>e.tagName!=='HEADER'&&e.tagName!=='FOOTER');
+  /* غلاف: الصفحة الأولى بيانات العرض بس (العميل/نوع العرض/الموضوع/التاريخ/رقم الاستفسار) وجدول البنود يبدأ صفحة جديدة */
+  let tblSeen=false;
   for(const blk of blocks){
    if(blk.tagName==='TABLE'){
+    if(!tblSeen){tblSeen=true;if(cont.children.length)cont=mk()}
     const thead=blk.querySelector('thead');const rows=[...blk.querySelectorAll('tr')];
     const headRows=thead?[...thead.querySelectorAll('tr')]:[];
     let tbl=isoTableShell(blk,thead);cont.appendChild(tbl);
