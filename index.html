@@ -1704,6 +1704,7 @@ render=function(){ensureS();themeApply();
  if(sf){m.innerHTML=sfExtractor();mountSF();return}
  if(S.tab==='inq'){m.innerHTML=tInq();return}
  if(S.tab==='side'){m.innerHTML=tSide();return}
+ if(S.tab==='po'){m.innerHTML=tPO();return}
  const noR=['dash','set','lists','tpl','auth'];
  if(S.tab==='ord'){m.innerHTML=tOrd();return}if(S.tab==='rep'){m.innerHTML=tRep();return}if(S.tab==='ship'){m.innerHTML=tShip();return}
  if(S.tab==='dash'){m.innerHTML=tDash();return}
@@ -1865,10 +1866,10 @@ async function synRemoteHead(list){const f=list.find(x=>x.name===SYN_FILE);if(!f
 async function synPush(auto){if(SYN.busy)return;if(!DK)return;if(auto&&!synMeta().dirty)return;const snap0=JSON.stringify(S);SYN.busy=true;synBadge();try{await synEnsure(false);SYN.noDirty=true;try{await flush()}finally{SYN.noDirty=false}const m=synMeta();synMsg('بيرفع...');const list=await drList();const {f,j}=await synRemoteHead(list);
   if(j&&j.rev!==m.base&&m.dirty){SYN.busy=false;if(auto){synMsg('فيه تعديلات على جهاز تاني. دوس مزامنة وانت تختار.',true);return}const keepLocal=confirm('فيه تعديلات على جهاز تاني وعندك تعديلات هنا كمان.\n\nOK = ارفع اللي عندي (يمسح تعديلات الجهاز التاني)\nCancel = خيار تنزيل نسخة درايف بدالها');if(keepLocal){SYN.busy=true}else{const t=confirm('تنزّل نسخة درايف مكان اللي عندك؟ (تعديلاتك هنا هتتمسح. استخدم تصدير نسخة احتياطية قبلها لو عايز تحتفظ بيها)');if(t){await synPullApply(j,list);return}synMsg('اتلغت المزامنة.',true);return}}
   else if(j&&j.rev!==m.base&&!m.dirty){SYN.busy=false;return synPull(true)}
-  const names=new Set(list.map(x=>x.name));let up=0;for(const k of await idbKeys()){const n='f_'+k;if(names.has(n))continue;const v=await idbRaw(k);if(v&&v.enc){await drPut(n,JSON.stringify(v));up++}}
+  const names=new Set(list.map(x=>x.name));let up=0;for(const k of await idbKeys()){if(k==='private_po_tpl')continue;const n='f_'+k;if(names.has(n))continue;const v=await idbRaw(k);if(v&&v.enc){await drPut(n,JSON.stringify(v));up++}}
   const rev=(j?j.rev:0)+1;const payload=JSON.stringify({v:1,rev,ts:Date.now(),users:usersDb(),data:localStorage.getItem(EK)});await drPut(SYN_FILE,payload,f&&f.id);synSetMeta({base:rev,dirty:false,last:Date.now()});SYN.snap=snap0;synMsg('اترفع ✓ '+new Date().toLocaleTimeString('ar-EG')+(up?' ('+up+' ملف)':''))}catch(e){synMsg(e.message||String(e),true)}finally{SYN.busy=false;synBadge()}}
 async function synPullApply(j,list){try{SYN.busy=true;synBadge();synMsg('بينزّل...');if(!j||!j.data)throw new Error('مفيش بيانات على درايف.');if(DK){let s;try{s=await decJson(j.data)}catch(e){throw new Error('مقدرتش أفك تشفير بيانات درايف بمفتاح الجهاز ده (غالباً بيانات من حساب تاني).')}}
-  localStorage.setItem(UK,JSON.stringify(j.users));localStorage.setItem(EK,j.data);const have=new Set(await idbKeys());for(const f of list){if(!f.name.startsWith('f_'))continue;const k=f.name.slice(2);if(have.has(k))continue;await idbSet(k,JSON.parse(await drGet(f.id)))}
+  localStorage.setItem(UK,JSON.stringify(j.users));localStorage.setItem(EK,j.data);const have=new Set(await idbKeys());for(const f of list){if(!f.name.startsWith('f_'))continue;const k=f.name.slice(2);if(k==='private_po_tpl')continue;if(have.has(k))continue;await idbSet(k,JSON.parse(await drGet(f.id)))}
   synSetMeta({base:j.rev,dirty:false,last:Date.now()});if(DK){S=await decJson(j.data);ensureS();render();SYN.snap=JSON.stringify(S);setTimeout(()=>{clearTimeout(SYN.timer);synSetMeta({base:j.rev,dirty:false});synBadge()},800);synMsg('اتنزّل ✓ '+new Date().toLocaleTimeString('ar-EG'))}}catch(e){synMsg(e.message||String(e),true);throw e}finally{SYN.busy=false;synBadge()}}
 async function synPull(auto){try{await synEnsure(false);const list=await drList();const {j}=await synRemoteHead(list);if(!j){synMsg('مفيش نسخة على درايف لسه. دوس "ارفع".');return}const m=synMeta();if(j.rev===m.base){if(!auto)synMsg('أنت على آخر نسخة ✓');return}if(m.dirty&&!confirm('عندك تعديلات هنا لسه مترفعتش. التنزيل هيمسحها. تكمل؟'))return;await synPullApply(j,list)}catch(e){synMsg(e.message||String(e),true)}}
 async function synSync(){try{await synEnsure(true)}catch(e){return synMsg(e.message,true)}const m=synMeta();try{const list=await drList();const {j}=await synRemoteHead(list);if(!j)return synPush();if(j.rev>m.base&&!m.dirty)return synPull(true);return synPush()}catch(e){synMsg(e.message,true)}}
@@ -2216,7 +2217,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121420';
+const BUILD_ID='202612121440';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -2943,7 +2944,7 @@ function supaDirty(){if(!supaOn())return;supaSetMeta({dirty:true});clearTimeout(
 async function supaApplyRow(row){if(!row||!row.payload)throw new Error('مفيش بيانات على Supabase لسه.');const j=row.payload;
  if(DK){try{await decJson(j.data)}catch(e){throw new Error('مقدرتش أفك تشفير بيانات Supabase بمفتاح الجهاز ده.')}}
  localStorage.setItem(UK,JSON.stringify(j.users));localStorage.setItem(EK,j.data);
- const have=new Set(await idbKeys());for(const id of await supaListFiles()){if(!id.startsWith('f_'))continue;const k=id.slice(2);if(have.has(k))continue;const v=await supaGetFile(id);if(v)await idbSet(k,v)}
+ const have=new Set(await idbKeys());for(const id of await supaListFiles()){if(!id.startsWith('f_'))continue;const k=id.slice(2);if(k==='private_po_tpl')continue;if(have.has(k))continue;const v=await supaGetFile(id);if(v)await idbSet(k,v)}
  supaSetMeta({base:row.rev,dirty:false,last:Date.now()});
  if(DK){S=await decJson(j.data);ensureS();supaAdoptKeys();render();SYN.snap=JSON.stringify(S);setTimeout(()=>{clearTimeout(SUPA.timer);supaSetMeta({base:row.rev,dirty:false})},800);supaMsg('اتنزّل من Supabase ✓ '+new Date().toLocaleTimeString('ar-EG'))}}
 async function supaPull(auto){const m=supaMeta();try{const row=await supaHead();if(!row){if(!auto)supaMsg('مفيش نسخة على Supabase لسه.');return false}
@@ -2957,7 +2958,7 @@ async function supaPush(auto){if(SUPA.busy||!supaOn()||!DK)return;if(auto&&!supa
    const keepLocal=confirm('فيه تعديلات على جهاز تاني (Supabase) وعندك تعديلات هنا كمان.\n\nOK = ارفع اللي عندي (يمسح تعديلات الجهاز التاني)\nCancel = تنزيل نسخة Supabase بدالها');
    if(!keepLocal){if(confirm('تنزّل نسخة Supabase مكان اللي عندك؟ (تعديلاتك هنا هتتمسح)')){SUPA.conflict=false;await supaApplyRow(row)}return}SUPA.conflict=false}
   else if(row&&row.rev!==m.base&&!m.dirty){await supaApplyRow(row);return}
-  const remote=new Set(await supaListFiles());let up=0;for(const k of await idbKeys()){const n='f_'+k;if(remote.has(n))continue;const v=await idbRaw(k);if(v&&v.enc){await supaPutFile(n,v);up++}}
+  const remote=new Set(await supaListFiles());let up=0;for(const k of await idbKeys()){if(k==='private_po_tpl')continue;const n='f_'+k;if(remote.has(n))continue;const v=await idbRaw(k);if(v&&v.enc){await supaPutFile(n,v);up++}}
   const rev=(row?row.rev:0)+1;const payload={v:1,rev,ts:Date.now(),users:usersDb(),data:localStorage.getItem(EK)};
   await supaPutMain(rev,payload);supaSetMeta({base:rev,dirty:false,last:Date.now()});SYN.snap=snap0;
   supaMsg('اترفع على Supabase ✓ '+new Date().toLocaleTimeString('ar-EG')+(up?' ('+up+' ملف)':''))}catch(e){supaMsg(e.message||String(e),true)}finally{SUPA.busy=false}}
@@ -3083,6 +3084,142 @@ issueTechPdf=async function(){const r=R();if(!techCheck(r))return;
  catch(e){toast('');alert('تعذر تجهيز الـPDF: '+e.message)}};
 issueTechPdfPrint=async function(){const r=R();if(!techCheck(r))return;await isoPrintDoc(await buildTech(r),techName(r))};
 /* ===== v6d:end ===== */
+/* ================= v6c: supplier Purchase Order tab (built on the user's own PO .docx as template) ================= */
+const PO_KEY='private_po_tpl';
+const WNS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+function poEnsure(){S.po=S.po||{list:[],cur:null};if(!Array.isArray(S.po.list))S.po.list=[]}
+function poCur(){poEnsure();return S.po.list.find(x=>x.id===S.po.cur)||null}
+function poNew(){const d=new Date(),p=n=>String(n).padStart(2,'0');return {id:uid(),equip:'',model:'',supplier:'',attn:'Engineering Department',date:p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(),poNo:'',refOffer:'',refDate:'',project:'',cur:'EGP',vat:'excl',items:[{id:uid(),no:'1',desc:'',qty:'1',unit:''}],pricesTxt:'',payment:'',delivery:'',obligations:'',warranty:'',notes:'',signTitle:'',signName:'',mod:Date.now()}}
+function poNum(s){const v=parseFloat(String(typeof A2L==='function'?A2L(String(s==null?'':s)):s).replace(/,/g,''));return isNaN(v)?NaN:v}
+function poFmt(n){if(n==null||isNaN(n))return '';return Number.isInteger(n)?n.toLocaleString('en-US'):n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function poLine(it){const q=poNum(it.qty),u=poNum(it.unit);return (isNaN(q)||isNaN(u))?NaN:Math.round(q*u*100)/100}
+function poTotal(o){let t=0,ok=false;for(const it of o.items){const v=poLine(it);if(!isNaN(v)){t+=v;ok=true}}return ok?Math.round(t*100)/100:NaN}
+function poVatTxt(o){return o.vat==='incl'?['including VAT','inclusive of VAT']:['excluding VAT','exclusive of VAT']}
+function poPricesAuto(o){const t=poTotal(o);return 'In '+o.cur+'. Total '+o.cur+' '+(isNaN(t)?'...':poFmt(t))+', '+poVatTxt(o)[1]+'.'}
+const poLines=s=>String(s||'').split(/\r?\n/).map(x=>x.replace(/\s+$/,'')).filter(x=>x.trim()!=='');
+/* ---- docx patching ---- */
+function poKids(e,n){return [...e.childNodes].filter(x=>x.nodeType===1&&x.localName===n)}
+function poPt(p){return [...p.getElementsByTagNameNS(WNS,'t')].map(t=>t.textContent).join('')}
+function poHas(e,n){return e.getElementsByTagNameNS(WNS,n).length>0}
+function poSetP(doc,p,text){const runs=poKids(p,'r');let first=runs.find(r=>r.getElementsByTagNameNS(WNS,'t').length)||runs[0];
+ if(!first){first=doc.createElementNS(WNS,'w:r');p.appendChild(first)}
+ runs.forEach(r=>{if(r!==first&&!poHas(r,'drawing')&&!poHas(r,'pict'))r.parentNode.removeChild(r)});
+ const ts=[...first.getElementsByTagNameNS(WNS,'t')];ts.slice(1).forEach(t=>t.parentNode.removeChild(t));
+ let t=ts[0];if(!t){t=doc.createElementNS(WNS,'w:t');first.appendChild(t)}
+ t.textContent=text;t.setAttribute('xml:space','preserve')}
+function poCloneP(doc,proto,text){const c=proto.cloneNode(true);poSetP(doc,c,text);return c}
+async function poTemplateBlob(){const b=await getFile(PO_KEY);if(!b)throw new Error('ارفع قالب أمر التوريد (ملف Word بتاعك) الأول من أعلى الصفحة.');return b}
+function poAnalyse(doc){const body=doc.getElementsByTagNameNS(WNS,'body')[0];const ch=[...body.childNodes].filter(x=>x.nodeType===1);
+ const P=ch.map((e,i)=>({e,i,t:e.localName==='p'?poPt(e).trim():''}));const miss=[];
+ const iPO=P.findIndex(x=>x.t==='Purchase Order');if(iPO<0)miss.push('عنوان «Purchase Order»');
+ const iTo=P.findIndex(x=>x.t==='To');if(iTo<0)miss.push('سطر «To»');
+ const tbl=ch.find(e=>e.localName==='tbl');if(!tbl)miss.push('جدول البنود');
+ const iTerms=P.findIndex(x=>/^Terms\s*&\s*Conditions/i.test(x.t));if(iTerms<0)miss.push('«Terms & Conditions»');
+ return {body,ch,P,iPO,iTo,tbl,iTerms,miss}}
+async function poBuild(o){const zb=await poTemplateBlob();const z=await JSZip.loadAsync(zb);const f=z.file('word/document.xml');if(!f)throw new Error('القالب مش ملف Word صالح.');
+ const doc=new DOMParser().parseFromString(await f.async('string'),'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('القالب مش قابل للقراءة.');
+ const A=poAnalyse(doc);if(A.miss.length)throw new Error('القالب ناقصه: '+A.miss.join('، '));
+ const {body,ch,P,iPO,iTo,tbl,iTerms}=A;
+ /* cover page */
+ const titleP=P.filter(x=>x.i>iPO&&x.i<iTo&&x.t);
+ if(titleP[0])poSetP(doc,titleP[0].e,o.equip);
+ if(titleP[1])poSetP(doc,titleP[1].e,o.model?'Model: '+o.model:'');
+ else if(titleP[0]&&o.model)poSetP(doc,titleP[0].e,(o.equip+' Model: '+o.model).trim());
+ const after=P.filter(x=>x.i>iTo&&x.t);const supP=after.find(x=>!/^(Attn|PO No|Ref|Project)/i.test(x.t)&&!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(x.t));
+ if(supP)poSetP(doc,supP.e,o.supplier);
+ const set=(re,txt)=>{const x=after.find(y=>re.test(y.t));if(x)poSetP(doc,x.e,txt)};
+ set(/^Attn/i,o.attn?'Attn: '+o.attn:'');set(/^\d{1,2}\/\d{1,2}\/\d{4}$/,o.date);set(/^PO No/i,'PO No.: '+o.poNo);
+ set(/^Ref\.?\s*Offer/i,o.refOffer?('Ref. Offer '+o.refOffer+(o.refDate?' dated '+o.refDate:'')):'');set(/^Project/i,o.project?'Project / Inquiry: '+o.project:'');
+ /* items table */
+ const rows=poKids(tbl,'tr');if(rows.length<3)throw new Error('جدول القالب لازم يبقى فيه صف عناوين وصف بند وصف إجمالي.');
+ const hdr=rows[0],proto=rows[1],tot=rows[rows.length-1];
+ const cellP=(tr,i)=>{const c=poKids(tr,'tc')[i];return c?poKids(c,'p'):[]};
+ [3,4].forEach(i=>{const p=cellP(hdr,i)[0];if(p){const t=poPt(p);poSetP(doc,p,t.replace(/\([A-Za-z]{2,4}\)/,'('+o.cur+')'))}});
+ const protoSrc=proto.cloneNode(true);
+ const dcell=poKids(protoSrc,'tc')[1],dps=poKids(dcell,'p');const pTitle=dps[0],pBul=dps[1]||dps[0],pTail=dps[dps.length-1]||dps[0];
+ rows.slice(1,rows.length-1).forEach(r=>tbl.removeChild(r));
+ o.items.forEach((it,k)=>{const tr=protoSrc.cloneNode(true);const cs=poKids(tr,'tc');
+  const sp=(i,txt)=>{const p=poKids(cs[i],'p')[0];if(p)poSetP(doc,p,txt)};
+  sp(0,String(it.no||k+1));sp(2,String(it.qty||''));const u=poNum(it.unit),l=poLine(it);sp(3,isNaN(u)?String(it.unit||''):poFmt(u));sp(4,isNaN(l)?'':poFmt(l));
+  const dc=cs[1];poKids(dc,'p').forEach(p=>dc.removeChild(p));
+  const ls=String(it.desc||'').split(/\r?\n/).map(x=>x.replace(/\s+$/,''));let first=true;
+  for(const raw of ls){const isB=/^\s*[-•*]\s+/.test(raw);const txt=raw.replace(/^\s*[-•*]\s+/,'').trim();
+   if(!txt&&!isB){if(!first)dc.appendChild(poCloneP(doc,pTail,''));continue}
+   if(isB)dc.appendChild(poCloneP(doc,pBul,txt));else if(first)dc.appendChild(poCloneP(doc,pTitle,txt));else dc.appendChild(poCloneP(doc,pTail,txt));first=false}
+  if(!poKids(dc,'p').length)dc.appendChild(poCloneP(doc,pTail,''));
+  tbl.insertBefore(tr,tot)});
+ const tcs=poKids(tot,'tc');const tp0=poKids(tcs[0],'p')[0],tp1=poKids(tcs[tcs.length-1],'p')[0];
+ if(tp0)poSetP(doc,tp0,'Total ('+o.cur+'), '+poVatTxt(o)[0]);const T=poTotal(o);if(tp1)poSetP(doc,tp1,isNaN(T)?'':poFmt(T));
+ /* terms */
+ const ch2=[...body.childNodes].filter(x=>x.nodeType===1);const tH=ch2.find(e=>e.localName==='p'&&/^Terms\s*&\s*Conditions/i.test(poPt(e).trim()));
+ const ti=ch2.indexOf(tH);let sig=-1;for(let i=ti+1;i<ch2.length;i++){const e=ch2[i];if(e.localName==='p'&&(/General\s*Manager|Manager|Director/i.test(poPt(e))||poHas(e,'drawing')||poHas(e,'pict'))){sig=i;break}}
+ if(sig<0)throw new Error('مش لاقي مكان التوقيع في القالب.');
+ const seg=ch2.slice(ti+1,sig);const hP=seg.find(e=>e.localName==='p'&&poHas(e,'numPr')&&/:\s*$/.test(poPt(e).trim()));
+ const bP=seg.find(e=>e.localName==='p'&&!poHas(e,'numPr')&&poPt(e).trim()&&poKids(e,'pPr')[0]&&poKids(poKids(e,'pPr')[0],'ind').length);
+ const buP=seg.find(e=>e.localName==='p'&&poHas(e,'numPr')&&!/:\s*$/.test(poPt(e).trim()));
+ if(!hP||!bP)throw new Error('مش قادر أتعرف على تنسيق الشروط في القالب.');
+ const sections=[['Prices:',o.pricesTxt&&o.pricesTxt.trim()?poLines(o.pricesTxt):[poPricesAuto(o)]],['Payment:',poLines(o.payment)],['Delivery:',poLines(o.delivery)],['Supplier obligations:',poLines(o.obligations)],['Warranty:',poLines(o.warranty)],['Notes:',poLines(o.notes)]];
+ const anchor=ch2[sig];seg.forEach(e=>body.removeChild(e));
+ const live=sections.filter(x=>x[1].length);
+ live.forEach(([h,ls],si)=>{const proto=(h==='Payment:'&&buP)?buP:bP;
+  body.insertBefore(poCloneP(doc,hP,h),anchor);for(const l of ls)body.insertBefore(poCloneP(doc,proto,l),anchor);
+  if(si<live.length-1)body.insertBefore(poCloneP(doc,bP,''),anchor)})
+ /* signature */
+ if(o.signTitle&&o.signTitle.trim()){for(const e of [...body.childNodes].filter(x=>x.nodeType===1&&x.localName==='p')){if(/General\s*Manager|Manager|Director/i.test(poPt(e))&&!poHas(e,'drawing')){const ts=[...e.getElementsByTagNameNS(WNS,'t')];const full=ts.map(t=>t.textContent).join('');const m=full.match(/^(\s*)/);ts.forEach((t,i)=>{t.textContent=i===0?(m[1]+o.signTitle.trim()):'';t.setAttribute('xml:space','preserve')});break}}}
+ if(o.signName&&o.signName.trim()){const dp=[...body.childNodes].find(x=>x.nodeType===1&&x.localName==='p'&&poHas(x,'drawing')&&poPt(x).trim());if(dp){const ts=[...dp.getElementsByTagNameNS(WNS,'t')].filter(t=>t.textContent.trim());if(ts.length){ts[0].textContent=o.signName.trim()+' ';ts.slice(1).forEach(t=>t.textContent='')}}}
+ z.file('word/document.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+new XMLSerializer().serializeToString(doc.documentElement));
+ return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+/* ---- UI actions ---- */
+function poName(o){return 'PO-'+String(o.poNo||'draft').replace(/[^\w\-]+/g,'_')+(o.supplier?'-'+o.supplier.trim().split(/\s+/)[0].replace(/[^\w\-]+/g,''):'')}
+function poCheck(o){const m=[];if(!o.supplier.trim())m.push('المورد');if(!o.poNo.trim())m.push('رقم أمر التوريد');if(!o.date.trim())m.push('التاريخ');if(!o.items.length)m.push('بند واحد على الأقل');
+ o.items.forEach((it,i)=>{if(!String(it.desc).trim())m.push('وصف البند '+(i+1));if(isNaN(poNum(it.qty)))m.push('كمية البند '+(i+1));if(isNaN(poNum(it.unit)))m.push('سعر البند '+(i+1))});
+ if(m.length){alert('ناقص أو غلط: '+m.join('، '));return false}
+ const dup=S.po.list.find(x=>x.id!==o.id&&x.poNo.trim()&&x.poNo.trim()===o.poNo.trim());if(dup&&!confirm('الرقم '+o.poNo+' مستخدم قبل كده في أمر توريد للمورد '+(dup.supplier||'')+'. تكمل برضه؟'))return false;return true}
+async function poWord(){const o=poCur();if(!o||!poCheck(o))return;try{dl(await poBuild(o),poName(o)+'.docx')}catch(e){alert('تعذر: '+e.message)}}
+async function poPdf(){const o=poCur();if(!o||!poCheck(o))return;try{await printDoc(await poBuild(o),poName(o))}catch(e){alert('تعذر: '+e.message)}}
+async function poPreview(){const o=poCur();const e=document.getElementById('popv');if(!o||!e)return;e.innerHTML='<div class="muted">بيجهز...</div>';try{const b=await poBuild(o);const box=document.createElement('div');await renderDoc(b,box);e.innerHTML='';e.appendChild(box)}catch(err){e.innerHTML='<div class="note">'+esc(err.message)+'</div>'}}
+async function poTplUpload(inp){const f=inp.files[0];inp.value='';if(!f)return;try{const z=await JSZip.loadAsync(f);const x=z.file('word/document.xml');if(!x)throw new Error('ده مش ملف Word (docx).');const doc=new DOMParser().parseFromString(await x.async('string'),'application/xml');const A=poAnalyse(doc);if(A.miss.length)throw new Error('الملف ده مش على شكل أمر التوريد المعتاد. ناقص: '+A.miss.join('، '));
+  await putFile(PO_KEY,f);localStorage.setItem('rfq_po_tpl_name',f.name);alert('اتحفظ قالب أمر التوريد ✓ ('+f.name+'). بيتخزن على الجهاز ده بس ومش بيتزامن ولا بيدخل النسخ الاحتياطية (فيه الهيدر والختم). على أي جهاز تاني ارفعه تاني.');render()}catch(e){alert('تعذر: '+e.message)}}
+function poSet(k,v){const o=poCur();if(!o)return;o[k]=v;o.mod=Date.now();save();if(k==='cur'||k==='vat')render();else poTotals()}
+function poItem(i,k,v){const o=poCur();if(!o||!o.items[i])return;o.items[i][k]=v;o.mod=Date.now();save();poTotals()}
+function poTotals(){const o=poCur();if(!o)return;o.items.forEach((it,i)=>{const e=document.getElementById('polt'+i);if(e){const v=poLine(it);e.textContent=isNaN(v)?'—':poFmt(v)}});const t=document.getElementById('pototal');if(t){const v=poTotal(o);t.textContent=isNaN(v)?'—':o.cur+' '+poFmt(v)+' ('+poVatTxt(o)[0]+')'}const pa=document.getElementById('popauto');if(pa)pa.textContent=poPricesAuto(o)}
+function poAddItem(){const o=poCur();o.items.push({id:uid(),no:String(o.items.length+1),desc:'',qty:'1',unit:''});save();render()}
+function poDelItem(i){const o=poCur();if(o.items.length<2)return;o.items.splice(i,1);o.items.forEach((it,k)=>{if(/^\d+$/.test(it.no))it.no=String(k+1)});save();render()}
+function poAdd(){poEnsure();const o=poNew();S.po.list.push(o);S.po.cur=o.id;save();render()}
+function poDup(){const c=poCur();if(!c)return;const o=JSON.parse(JSON.stringify(c));o.id=uid();o.poNo='';o.items.forEach(it=>it.id=uid());S.po.list.push(o);S.po.cur=o.id;save();render()}
+function poDel(){const c=poCur();if(!c||!confirm('حذف أمر التوريد ده؟'))return;S.po.list=S.po.list.filter(x=>x.id!==c.id);S.po.cur=S.po.list[0]?S.po.list[0].id:null;save();render()}
+function poPick(id){S.po.cur=id;save();render()}
+function poFill(){const r=R();const o=poCur();if(!r||!o)return;const qs=r.quotes||[];if(!qs.length)return alert('الطلب الحالي مفيهوش عروض موردين.');
+ const names=qs.map((q,i)=>(i+1)+') '+(q.supplier||'بدون اسم')+' ('+(q.currency||'')+')').join('\n');const n=parseInt(prompt('اختار رقم عرض المورد:\n'+names,'1'),10);const q=qs[n-1];if(!q)return;
+ if(o.items.some(it=>String(it.desc).trim())&&!confirm('ده هيستبدل البنود الحالية. تكمل؟'))return;
+ o.supplier=q.supplier||o.supplier;o.cur=q.currency||o.cur;o.project=o.project||r.subject||'';
+ o.items=(r.items||[]).map((it,k)=>{const p=(q.p&&q.p[it.id])||{};return {id:uid(),no:String(it.no||k+1),desc:String(p.offered||it.desc||'').trim()+(it.pn&&!String(p.offered||it.desc||'').includes(it.pn)?'\n- P/N: '+it.pn:''),qty:String(it.qty||p.qty||1),unit:String(p.unit||'')}});
+ if(!o.items.length)o.items=[{id:uid(),no:'1',desc:'',qty:'1',unit:''}];o.mod=Date.now();save();render()}
+function tPO(){poEnsure();const o=poCur();const has=!!localStorage.getItem('rfq_po_tpl_name');
+ const lastNo=S.po.list.filter(x=>x.poNo).map(x=>x.poNo).slice(-1)[0]||'';
+ const F=(k,lab,ph,w)=>`<label style="width:${w||'220px'}">${lab}<input dir="auto" placeholder="${esc(ph||'')}" value="${esc(o[k])}" oninput="poSet('${k}',this.value)"></label>`;
+ const TA=(k,lab,ph)=>`<label style="width:100%">${lab}<textarea rows="3" dir="auto" placeholder="${esc(ph||'')}" oninput="poSet('${k}',this.value)">${esc(o[k])}</textarea></label>`;
+ let h=`<div class="card"><h2>أمر توريد للمورد</h2>
+ <div class="note">الملف بيتعمل على قالب أمر التوريد بتاعك نفسه (الهيدر والفوتر والختم والتوقيع بتاعك). ارفع ملف أمر توريد قديم مرة واحدة: ${has?'<b>القالب محفوظ ✓ ('+esc(localStorage.getItem('rfq_po_tpl_name'))+')</b>':'<b style="color:#c62828">لسه مفيش قالب</b>'}. بيتحفظ على الجهاز ده بس.</div>
+ <div class="row"><label class="b s" style="cursor:pointer;flex-direction:row;justify-content:center">${has?'استبدال القالب':'رفع قالب أمر التوريد (docx)'}<input type="file" accept=".docx" style="display:none" onchange="poTplUpload(this)"></label>
+ <button class="b g" onclick="poAdd()">+ أمر توريد جديد</button>${o?'<button class="b o" onclick="poDup()">نسخة منه (للمورد/المشروع الجاي)</button><button class="b r" onclick="poDel()">حذف</button>':''}</div>
+ ${S.po.list.length?`<div class="row"><label style="width:100%">أوامر التوريد<select onchange="poPick(this.value)">${S.po.list.map(x=>`<option value="${x.id}" ${o&&x.id===o.id?'selected':''}>${esc(x.poNo||'بدون رقم')} - ${esc(x.supplier||'')}</option>`).join('')}</select></label></div>`:'<p class="muted">مفيش أوامر توريد لسه.</p>'}</div>`;
+ if(!o)return h;
+ h+=`<div class="card"><h2>الهيدر</h2><div class="row">${F('equip','اسم المعدة / المشروع (العنوان)','Heat Exchanger (Shell &Tube.)','300px')}${F('model','الموديل','GTA 0172158400')}${F('supplier','المورد (To)','')}${F('attn','Attn','Engineering Department')}${F('date','التاريخ','09/12/2026','130px')}${F('poNo','رقم أمر التوريد (بتكتبه إنت)',lastNo?'آخر رقم استخدمته: '+lastNo:'65-2026','180px')}${F('refOffer','رقم عرض المورد','ED3850','150px')}${F('refDate','تاريخ العرض','07 Dec 2026','150px')}${F('project','المشروع / الاستفسار','Heat Exchanger (Shell &Tube.)','300px')}</div>
+ ${R()&&(R().quotes||[]).length?'<div class="row"><button class="b o" onclick="poFill()">املا البنود والمورد من عرض مورد في الطلب الحالي</button></div>':''}</div>`;
+ h+=`<div class="card"><h2>البنود</h2><div class="row"><label>العملة<select onchange="poSet('cur',this.value)">${['EGP','USD','EUR','GBP','SAR','AED'].map(c=>`<option ${o.cur===c?'selected':''}>${c}</option>`).join('')}</select></label><label>الضريبة<select onchange="poSet('vat',this.value)"><option value="excl" ${o.vat!=='incl'?'selected':''}>الأسعار بدون ضريبة القيمة المضافة</option><option value="incl" ${o.vat==='incl'?'selected':''}>الأسعار شاملة الضريبة</option></select></label></div>
+ <div class="muted" style="margin:4px 0">الوصف: أول سطر عنوان البند (بيطلع بالبولد في النص)، والسطور اللي تبدأ بـ «- » بتطلع نقط، وأي سطر عادي بعدها بيطلع في آخر الخانة (زي «As per the item specification...»).</div>
+ ${o.items.map((it,i)=>`<div style="border:1px solid var(--bd,#d3dae3);border-radius:8px;padding:8px;margin-top:6px"><div class="row"><label style="width:70px">Item<input dir="auto" value="${esc(it.no)}" oninput="poItem(${i},'no',this.value)"></label><label style="width:90px">Qty<input dir="ltr" value="${esc(it.qty)}" oninput="poItem(${i},'qty',this.value)"></label><label style="width:140px">Unit price (${esc(o.cur)})<input dir="ltr" value="${esc(it.unit)}" oninput="poItem(${i},'unit',this.value)"></label><span>الإجمالي: <b id="polt${i}">${isNaN(poLine(it))?'—':poFmt(poLine(it))}</b></span>${o.items.length>1?`<button class="b r s" onclick="poDelItem(${i})">حذف البند</button>`:''}</div>
+ <label style="width:100%">Description<textarea rows="7" dir="auto" oninput="poItem(${i},'desc',this.value)">${esc(it.desc)}</textarea></label></div>`).join('')}
+ <div class="row" style="margin-top:8px"><button class="b o" onclick="poAddItem()">+ بند</button><span>الإجمالي: <b id="pototal">${isNaN(poTotal(o))?'—':esc(o.cur)+' '+poFmt(poTotal(o))+' ('+poVatTxt(o)[0]+')'}</b></span></div></div>`;
+ h+=`<div class="card"><h2>الشروط والأحكام</h2><p class="muted">كل سطر فقرة. القسم الفاضي مش بيظهر في الملف.</p>
+ <div class="muted">Prices (تلقائي لو سبته فاضي): <span id="popauto">${esc(poPricesAuto(o))}</span></div>${TA('pricesTxt','Prices (اختياري، يستبدل التلقائي)','')}
+ ${TA('payment','Payment','50% advance payment.\n25% after 50% of the manufacturing is complete.\n25% on inspection and receipt.')}${TA('delivery','Delivery','25 working days from the date the advance payment is received.\nEx-works, collection from the factory, 15 May City, Cairo.')}${TA('obligations','Supplier obligations','1. ...\n2. ...')}${TA('warranty','Warranty','One year against manufacturing defects, from the date of receipt.')}${TA('notes','Notes','')}
+ <div class="row">${F('signTitle','المسمى في التوقيع (فاضي = اللي في القالب)','General Manager')}${F('signName','اسم الموقّع (فاضي = اللي في القالب)','Mr. ...')}</div></div>
+ <div class="card"><div class="row"><button class="b" onclick="poPreview()">معاينة</button><button class="b g" onclick="poWord()">تنزيل Word</button><button class="b o" onclick="poPdf()">PDF</button></div><div id="popv" style="margin-top:10px"></div><p class="muted">الـPDF بيطلع من نافذة الطباعة (حفظ كـ PDF) زي باقي الملفات. اتأكد من المعاينة قبل الإرسال.</p></div>`;
+ return h}
+if(!ALLTABS.some(t=>t[0]==='po')){const i=ALLTABS.findIndex(t=>t[0]==='fin');ALLTABS.splice(i<0?ALLTABS.length-1:i+1,0,['po','أمر توريد'])}
+const _navOrderPO=navOrder;navOrder=function(){const o=_navOrderPO();if(!o.includes('po')){const i=o.indexOf('fin');o.splice(i<0?o.length:i+1,0,'po')}return o};
 async function supaTest(){const say=t=>{SUPA.msg=t;SUPA.err=false;const e=document.getElementById('supast');if(e){e.textContent=t;e.style.color='#2e7d32'}};const t0=Date.now();
  try{say('بيتصل...');const m=supaMeta();if(!m.url||!m.key)throw new Error('املأ الرابط والمفتاح الأول.');
   await supaHead();
