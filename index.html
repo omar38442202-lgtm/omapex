@@ -2217,7 +2217,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121440';
+const BUILD_ID='202612121425';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -2988,7 +2988,55 @@ section.docx table{border-collapse:collapse}
 .isopage tr,.isopage img{page-break-inside:avoid;break-inside:avoid}
 .isopage thead{display:table-header-group}
 .pgfoot{position:absolute;right:0;bottom:2px;font:9px/1.2 Arial,Helvetica,sans-serif;color:#666}
+.isobg{position:absolute;left:0;top:0;overflow:hidden;pointer-events:none;z-index:-1}
+.isocont{position:relative;z-index:1}
+.isobg img{position:absolute;opacity:.16;filter:grayscale(.25)}
 `;
+
+/* header/footer anchored pictures (Word watermarks): read real geometry from the docx itself */
+const ISO_EMU=9525; /* EMU per CSS px @96dpi */
+const ISO_R="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+function isoB64(u8){let s2='';const C=0x8000;for(let i=0;i<u8.length;i+=C)s2+=String.fromCharCode.apply(null,u8.subarray(i,i+C));return btoa(s2)}
+function isoMime(n){const e=(n.split('.').pop()||'').toLowerCase();return e==='png'?'image/png':e==='jpg'||e==='jpeg'?'image/jpeg':e==='gif'?'image/gif':e==='bmp'?'image/bmp':e==='svg'?'image/svg+xml':e==='tif'||e==='tiff'?'image/tiff':'application/octet-stream'}
+async function isoAnchors(blob){
+ const out={list:[],byPara:[]};
+ try{
+  if(!window.JSZip)return out;
+  const zip=await JSZip.loadAsync(blob);
+  const names=Object.keys(zip.files).filter(n=>/^word\/header\d*\.xml$/i.test(n)).sort();
+  for(const n of names){
+   const fx=zip.file(n);if(!fx)continue;
+   const xml=await fx.async('string');
+   if(xml.indexOf('wp:anchor')<0)continue;
+   const rels={};const relPath='word/_rels/'+n.split('/').pop()+'.rels';
+   if(zip.file(relPath)){const rx=await zip.file(relPath).async('string');
+    const rd=new DOMParser().parseFromString(rx,'application/xml');
+    [...rd.getElementsByTagName('Relationship')].forEach(r=>{rels[r.getAttribute('Id')]=r.getAttribute('Target')||''})}
+   const d=new DOMParser().parseFromString(xml,'application/xml');
+   const all=e=>[...e.getElementsByTagName('*')];
+   const paras=all(d).filter(e=>e.localName==='p');
+   const anch=all(d).filter(e=>e.localName==='anchor');
+   for(const a of anch){
+    const kids=all(a);
+    const pick=nm=>kids.find(x=>x.localName===nm);
+    const ph=pick('positionH'),pv=pick('positionV'),ex=pick('extent'),bl=pick('blip');
+    const offH=ph?(parseInt(((all(ph).find(x=>x.localName==='posOffset')||{}).textContent)||'0',10)||0):0;
+    const offV=pv?(parseInt(((all(pv).find(x=>x.localName==='posOffset')||{}).textContent)||'0',10)||0):0;
+    const cx=ex?parseInt(ex.getAttribute('cx')||'0',10):0, cy=ex?parseInt(ex.getAttribute('cy')||'0',10):0;
+    if(!cx||!cy)continue;
+    let rid='';try{rid=bl?bl.getAttributeNS(ISO_R,'embed')||'':''}catch(e){rid=''}
+    if(!rid&&bl){const at=[...bl.attributes].find(x=>/embed$/.test(x.name));if(at)rid=at.value}
+    const tgt=rels[rid]||'';let dataUrl='';
+    if(tgt){const m=tgt.replace(/^\.\//,'').replace(/^\//,'');const zf=zip.file(/^word\//.test(m)?m:'word/'+m);
+     if(zf){const b=await zf.async('uint8array');dataUrl='data:'+isoMime(m)+';base64,'+isoB64(b)}}
+    let para=-1;for(let i=0;i<paras.length;i++){if(paras[i].contains(a)){para=i;break}}
+    out.list.push({file:n,para,offH:offH/ISO_EMU,offV:offV/ISO_EMU,w:cx/ISO_EMU,h:cy/ISO_EMU,dataUrl});
+   }
+  }
+ }catch(e){}
+ return out;
+}
+
 const isoWait=ms=>new Promise(r=>setTimeout(r,ms));
 async function isoIframe(){const f=document.createElement('iframe');f.setAttribute('data-iso','1');
  f.style.cssText='position:fixed;left:-12000px;top:0;width:900px;height:1400px;border:0;background:#fff';
@@ -3002,23 +3050,68 @@ async function isoFlow(blob){const {f,idoc}=await isoIframe();
  await Promise.all([...idoc.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=r;im.onerror=r})));
  await isoWait(250);
  const sec=idoc.querySelector('section.docx');if(!sec)throw new Error('مقدرتش أقرا المستند');
+ const anch=await isoAnchors(blob);
+ const hdrEl=sec.querySelector('header');let hdrParas=[];
+ if(hdrEl){
+  [...hdrEl.querySelectorAll('img')].forEach(im=>{try{const r=im.getBoundingClientRect();
+   if(r.width>=180||anch.list.some(a=>Math.abs(a.w-r.width)<3)){const wr=im.closest('span')||im.parentElement||im;wr.remove()}}catch(e){}});
+  const hr=hdrEl.getBoundingClientRect();
+  hdrParas=[...hdrEl.querySelectorAll('p')].map(p=>p.getBoundingClientRect().top-hr.top);
+ }
  const cs=idoc.defaultView.getComputedStyle(sec);
  const W=Math.round(parseFloat(cs.width)||794),H=Math.round(parseFloat(cs.minHeight)||parseFloat(cs.height)||1123);
+ const _pt=parseFloat(cs.paddingTop)||0,_pb=parseFloat(cs.paddingBottom)||0,_pl=parseFloat(cs.paddingLeft)||0,_pr=parseFloat(cs.paddingRight)||0;
+ const _art=sec.querySelector('article')||sec;
+ const _cw=Math.max(120,W-_pl-_pr);
+ const _hH=hdrEl?hdrEl.getBoundingClientRect().height:0,_fH=(sec.querySelector('footer')||{}).getBoundingClientRect?sec.querySelector('footer').getBoundingClientRect().height:0;
+ const _ch=Math.max(160,H-_pt-_pb-_hH-_fH-18);
+ [..._art.querySelectorAll('img')].forEach(im=>{try{const par=im.parentElement;
+  let iw=im.getBoundingClientRect().width,ih=im.getBoundingClientRect().height;
+  if(!iw||!ih){iw=im.naturalWidth||0;ih=im.naturalHeight||0}
+  if(!iw||!ih)return;
+  const box=par?par.getBoundingClientRect():{width:1,height:1};
+  if(iw<=_cw&&ih<=_ch&&box.width>0&&box.height>0)return;
+  const k=Math.min(1,_cw/iw,_ch/ih);const W2=Math.max(1,Math.round(iw*k)),H2=Math.max(1,Math.round(ih*k));
+  let top=im;while(top.parentElement&&top.parentElement!==_art)top=top.parentElement;
+  const onlyImg=top.parentElement===_art&&!(top.textContent||'').trim()&&top.querySelectorAll('img').length===1;
+  if(onlyImg){const d=idoc.createElement('div');
+   d.style.cssText='display:block;width:'+W2+'px;height:'+H2+'px;margin:6px auto;page-break-inside:avoid;break-inside:avoid';
+   const c2=im.cloneNode(true);c2.removeAttribute('style');
+   c2.style.cssText='display:block;width:'+W2+'px;height:'+H2+'px;max-width:none';
+   d.appendChild(c2);top.replaceWith(d);return}
+  im.style.cssText='display:block;position:relative;left:0;top:0;width:'+W2+'px;height:'+H2+'px;max-width:none';
+  if(par&&par.tagName==='DIV'&&(box.width<2||box.height<2)){par.style.cssText='display:block;position:relative;text-indent:0;width:'+W2+'px;height:'+H2+'px;left:0;top:0;margin:6px auto'}
+ }catch(e){}});
  return {f,idoc,W,H,padT:parseFloat(cs.paddingTop)||0,padB:parseFloat(cs.paddingBottom)||0,padL:parseFloat(cs.paddingLeft)||0,padR:parseFloat(cs.paddingRight)||0,
-  hdr:sec.querySelector('header'),ftr:sec.querySelector('footer'),art:sec.querySelector('article')||sec,sec}}
+  hdr:sec.querySelector('header'),ftr:sec.querySelector('footer'),art:sec.querySelector('article')||sec,sec,anchors:anch.list,hdrParas}}
 function isoTableShell(tbl,thead){const t=tbl.cloneNode(false);const cg=tbl.querySelector('colgroup');if(cg)t.appendChild(cg.cloneNode(true));
  const tb=thead?thead.cloneNode(true):null;if(tb)t.appendChild(tb);else{const tb2=tbl.tBodies[0];if(tb2){const b=document.createElement('tbody');t.appendChild(b)}}return t}
 async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=fl;
  const build=()=>{idoc.querySelectorAll('.isopage').forEach(p=>p.remove());
   const pages=[];
-  const mk=()=>{const p=idoc.createElement('div');p.className='isopage';
-   p.style.cssText='position:relative;width:'+W+'px;height:'+H+'px;padding:'+padT+'px '+padR+'px '+padB+'px '+padL+'px;background:#fff;overflow:hidden;box-sizing:border-box;page-break-after:always;break-after:page';
+  const mk=()=>{const p=idoc.createElement('section');p.className='docx isopage';
+   p.style.cssText='position:relative;z-index:0;width:'+W+'px;height:'+H+'px;padding:'+padT+'px '+padR+'px '+padB+'px '+padL+'px;background:#fff;overflow:hidden;box-sizing:border-box;page-break-after:always;break-after:page';
+   if(fl.anchors&&fl.anchors.length){
+    const bg=idoc.createElement('div');bg.className='isobg';
+    bg.style.cssText='position:absolute;left:0;top:0;overflow:hidden;pointer-events:none;z-index:-1;width:'+W+'px;height:'+H+'px';
+    p.appendChild(bg);
+    let hTop=padT;
+    if(hdr){const h0=hdr.cloneNode(true);h0.style.cssText='position:absolute;left:'+padL+'px;top:'+padT+'px;visibility:hidden';p.appendChild(h0);hTop=h0.getBoundingClientRect().top-p.getBoundingClientRect().top;h0.remove()}
+    fl.anchors.forEach(a=>{if(!a.dataUrl)return;const im=idoc.createElement('img');
+     const pTop=(fl.hdrParas&&fl.hdrParas[a.para]!=null)?fl.hdrParas[a.para]:0;
+     im.setAttribute('src',a.dataUrl);
+     im.style.cssText='position:absolute;left:'+(padL+a.offH)+'px;top:'+(hTop+pTop+a.offV)+'px;width:'+a.w+'px;height:'+a.h+'px;opacity:0.10;filter:grayscale(30%)';
+     bg.appendChild(im)})}
    if(hdr){const h=hdr.cloneNode(true);h.style.margin='0';p.appendChild(h)}
    const c=idoc.createElement('div');c.className='isocont';p.appendChild(c);
-   if(ftr){const fo=ftr.cloneNode(true);fo.style.margin='0';p.appendChild(fo)}
-   const pn=idoc.createElement('div');pn.className='pgfoot';p.appendChild(pn);
+   if(ftr){const fo=ftr.cloneNode(true);fo.style.cssText='position:absolute;left:'+padL+'px;width:'+(W-padL-padR)+'px;bottom:'+padB+'px;margin:0';p.appendChild(fo)}
+   const pn=idoc.createElement('div');pn.className='pgfoot';
+   pn.style.cssText='position:absolute;right:0;bottom:2px;font:9px/1.2 Arial,Helvetica,sans-serif;color:#666';
+   p.appendChild(pn);
    idoc.body.appendChild(p);pages.push(p);return c};
-  const over=()=>{const p=pages[pages.length-1];return p.scrollHeight>H+1};
+  const hH=hdr?hdr.getBoundingClientRect().height:0,fH=ftr?ftr.getBoundingClientRect().height:0;
+  const avail=Math.max(160,H-padT-padB-hH-fH-18);
+  const over=()=>cont.getBoundingClientRect().height>avail+1;
   let cont=mk();
   const blocks=[...art.children].filter(e=>e.tagName!=='HEADER'&&e.tagName!=='FOOTER');
   for(const blk of blocks){
@@ -3029,6 +3122,10 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
     for(const row of rows){if(headRows.includes(row))continue;
      const rc=row.cloneNode(true);tbl.appendChild(rc);
      if(over()&&tbl.querySelectorAll('tr').length>(headRows.length+1)){tbl.removeChild(rc);cont=mk();tbl=isoTableShell(blk,thead);cont.appendChild(tbl);tbl.appendChild(rc)}}
+    if(tbl.getBoundingClientRect().height>avail+1&&tbl.querySelectorAll('tr').length>(headRows.length+1)){
+     let guard=0;while(tbl.getBoundingClientRect().height>avail+1&&tbl.querySelectorAll('tr').length>(headRows.length+1)&&guard++<400){
+      const last=tbl.lastElementChild;if(!last||last.tagName!=='TR')break;
+      cont=mk();tbl=isoTableShell(blk,thead);cont.appendChild(tbl);tbl.appendChild(last)}}
    } else {
     let pb=false;try{const cs=idoc.defaultView.getComputedStyle(blk);pb=(cs.pageBreakBefore==='always'||cs.breakBefore==='page')}catch(e){}
     if(!pb&&/^\s*Attachment:/.test(blk.textContent||''))pb=true;
@@ -3042,7 +3139,9 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
  await Promise.all([...idoc.querySelectorAll('.isopage img')].map(im=>im.complete?0:new Promise(r=>{im.onload=r;im.onerror=r})));
  await isoWait(150);
  pages=build();
- pages.forEach(p=>{const hH=hdr?hdr.getBoundingClientRect().height:0,fH=ftr?ftr.getBoundingClientRect().height:0;
+ pages.forEach(p=>{try{const w=idoc.defaultView;[...p.querySelectorAll('*')].forEach(el=>{const cs=w.getComputedStyle(el);
+   if((cs.position==='absolute'||cs.position==='fixed')&&(el.tagName==='IMG'||el.tagName==='SVG'||el.querySelector('img,svg'))){el.style.zIndex='-1'}})}catch(e){}
+  const hH=hdr?hdr.getBoundingClientRect().height:0,fH=ftr?ftr.getBoundingClientRect().height:0;
   const c=p.querySelector('.isocont');const need=Math.ceil(padT+hH+(c?c.scrollHeight:0)+fH+padB+18);
   if(need>H+2){p.__h=need;p.style.height=need+'px';p.style.overflow='visible'}else{p.__h=H}});
  const n=pages.length;pages.forEach((p,i)=>{const pn=p.querySelector('.pgfoot');if(pn)pn.textContent='Page '+(i+1)+' of '+n});
