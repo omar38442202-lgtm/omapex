@@ -1309,15 +1309,34 @@ ${adm?`<div class="row" style="margin-top:8px"><label>مستخدم جديد<inpu
 <div class="note" style="margin-top:8px">${ROLE_WARN}</div><div class="row" style="margin-top:8px"><button class="b o" onclick="uiNewRec()">توليد كود استرجاع جديد (بيلغي القديم)</button></div>`:''}
 <div class="row" style="margin-top:8px"><button class="b r" onclick="lockNow()">🔒 قفل البرنامج</button></div>${HONEST}</div>`}
 async function uiAdd(){try{await secAddUser(nu.value,np.value,nr.value);render()}catch(e){alert(e.message)}}
-async function uiReset(n){const p=prompt('كلمة السر الجديدة لـ '+n+' (6 حروف على الأقل):');if(!p)return;try{await secSetPass(n,p);alert('اتغيرت.')}catch(e){alert(e.message)}}
+async function uiReset(n){const p=await askTxt('كلمة السر الجديدة لـ '+n+' (6 حروف على الأقل):');if(!p)return;try{await secSetPass(n,p);alert('اتغيرت.')}catch(e){alert(e.message)}}
 function uiDel(n){if(!confirm('حذف المستخدم '+n+'؟'))return;try{secDel(n);render()}catch(e){alert(e.message)}}
 async function uiNewRec(){if(!confirm('الكود القديم هيبطل. تكمل؟'))return;const c=await secNewRec();showRecoveryInline(c)}
 function showRecoveryInline(code){const e=lockEl();e.style.cssText=LOCKCSS;e.innerHTML=`<div style="background:#fff;border-radius:14px;padding:22px;max-width:440px;width:100%"><h2 style="margin:0 0 6px;color:#c62828">كود الاسترجاع الجديد</h2><div style="font:bold 22px monospace;direction:ltr;text-align:center;background:#f1f4f8;border-radius:8px;padding:14px;user-select:all">${code}</div><p>احفظه دلوقتي: مش هيظهر تاني.</p><button class="b g" style="width:100%" onclick="document.getElementById('lock').remove()">حفظته</button></div>`}
+/* ---- بديل prompt(): ديالوج داخلي (Electron مابيدعمش prompt) ---- */
+function askTxt(msg,def){return new Promise(res=>{
+ const ov=document.createElement('div');ov.className='askov';
+ ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+ const bx=document.createElement('div');
+ bx.style.cssText='background:#fff;color:#111;border-radius:10px;padding:14px;width:min(440px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.35);font:14px/1.6 system-ui,Segoe UI,Arial';
+ const t=document.createElement('div');t.style.cssText='white-space:pre-wrap;margin-bottom:8px';t.textContent=String(msg==null?'':msg);
+ const ta=document.createElement('textarea');ta.value=(def==null?'':String(def));ta.rows=3;
+ ta.style.cssText='width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #bbb;border-radius:8px;resize:vertical;direction:ltr;text-align:left';
+ const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:10px';
+ const ca=document.createElement('button');ca.textContent='إلغاء';ca.style.cssText='padding:8px 16px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#111;font:inherit;cursor:pointer';
+ const ok=document.createElement('button');ok.textContent='موافق';ok.style.cssText='padding:8px 16px;border:0;border-radius:8px;background:#1d6fd8;color:#fff;font:inherit;cursor:pointer';
+ row.appendChild(ca);row.appendChild(ok);bx.appendChild(t);bx.appendChild(ta);bx.appendChild(row);ov.appendChild(bx);document.body.appendChild(ov);
+ const done=v=>{try{ov.remove()}catch(e){};res(v)};
+ ok.onclick=()=>done(ta.value);ca.onclick=()=>done(null);
+ ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();done(ta.value)}});
+ ov.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();done(null)}});
+ setTimeout(()=>{try{ta.focus();ta.select()}catch(e){}},30);
+})}
 /* --- encrypted backups --- */
 async function exportBackup(enc){await flush();const data=JSON.stringify({S,ai:null});if(!enc){if(!confirm('النسخة دي من غير تشفير وفيها أرقام بطاقات (لو خزنتها) وبيانات العملاء. متأكد؟'))return;dl(new Blob([JSON.stringify(S)],{type:'application/json'}),'om_apex_backup_plain.json');return}
- const p=prompt('اكتب كلمة سر للنسخة الاحتياطية (هتحتاجها وقت الاستيراد):');if(!p||p.length<6)return alert('كلمة السر 6 حروف على الأقل');const salt=crypto.getRandomValues(new Uint8Array(16));const k=await kdf(p,salt,KITER);const o=await aesEnc(k,te.encode(JSON.stringify(S)));
+ const p=await askTxt('اكتب كلمة سر للنسخة الاحتياطية (هتحتاجها وقت الاستيراد):');if(!p||p.length<6)return alert('كلمة السر 6 حروف على الأقل');const salt=crypto.getRandomValues(new Uint8Array(16));const k=await kdf(p,salt,KITER);const o=await aesEnc(k,te.encode(JSON.stringify(S)));
  dl(new Blob([JSON.stringify({rfqbak:2,salt:B64.enc(salt),iter:KITER,...o})],{type:'application/json'}),'om_apex_backup_encrypted.json')}
-async function impBk(i){const f=i.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(j.rfqbak===2){const p=prompt('كلمة سر النسخة الاحتياطية:');if(!p)return;const k=await kdf(p,B64.dec(j.salt),j.iter);try{j=JSON.parse(td.decode(await aesDec(k,j)))}catch(e){throw new Error('كلمة السر غلط أو الملف تالف')}}
+async function impBk(i){const f=i.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(j.rfqbak===2){const p=await askTxt('كلمة سر النسخة الاحتياطية:');if(!p)return;const k=await kdf(p,B64.dec(j.salt),j.iter);try{j=JSON.parse(td.decode(await aesDec(k,j)))}catch(e){throw new Error('كلمة السر غلط أو الملف تالف')}}
  if(!j.rfqs)throw new Error('ملف غير صالح');if(!confirm('الاستيراد هيستبدل البيانات الحالية. تكمل؟'))return;S=j;ensureS();save();render()}catch(e){alert(e.message||'ملف غير صالح')}i.value=''}
 
 /* ================= v5: AI providers with multiple keys + failover ================= */
@@ -1760,7 +1779,7 @@ function chats(){S.chats=S.chats||[];S.chatCur=S.chatCur||null;return S.chats}
 function curChat(){chats();let c=S.chats.find(x=>x.id===S.chatCur);if(!c){c={id:uid(),title:'محادثة جديدة',ts:Date.now(),msgs:[]};S.chats.unshift(c);S.chatCur=c.id}return c}
 function chatNew(){chats();const c={id:uid(),title:'محادثة جديدة',ts:Date.now(),msgs:[]};S.chats.unshift(c);S.chatCur=c.id;CH=c.msgs;CHIMG=[];chatHist=false;save();chatRender()}
 function chatOpenId(id){const c=S.chats.find(x=>x.id===id);if(!c)return;S.chatCur=id;CH=c.msgs;chatHist=false;save();chatRender()}
-function chatRename(id){const c=S.chats.find(x=>x.id===id);const n=prompt('اسم المحادثة',c.title);if(n){c.title=n;save();chatRender()}}
+async function chatRename(id){const c=S.chats.find(x=>x.id===id);const n=await askTxt('اسم المحادثة',c.title);if(n){c.title=n;save();chatRender()}}
 function chatDelete(id){if(!confirm('حذف المحادثة دي؟'))return;S.chats=S.chats.filter(x=>x.id!==id);if(S.chatCur===id){S.chatCur=null;CH=curChat().msgs}save();chatRender()}
 let chatHist=false;
 function chatSync(){const c=curChat();if(CH!==c.msgs)CH=c.msgs}
@@ -1894,10 +1913,10 @@ function synCidOk(v){const t=String(v||'').trim();return /^[0-9A-Za-z._-]{10,}\.
 function synSetCid(v){const t=String(v||'').trim();
  if(t&&!synCidOk(t)){try{alert('الـClient ID شكله مش صح.\nلازم ينتهي بـ .apps.googleusercontent.com\n\nاللي اتلصق: '+t)}catch(e){}return false}
  const m=synMeta();synSetMeta({cid:t,dirty:m.base===0?true:m.dirty});synBadge();return true}
-function synAskCid(){let c=prompt(synCidHelp(),synMeta().cid||'');if(c===null)return false;c=String(c).trim();if(!c)return false;
- while(!synCidOk(c)){c=prompt('الـClient ID لازم ينتهي بـ .apps.googleusercontent.com\nاللي اتلصق: '+c+'\n\n'+synCidHelp(),c);if(c===null)return false;c=String(c).trim();if(!c)return false}
+async function synAskCid(){let c=await askTxt(synCidHelp(),synMeta().cid||'');if(c===null)return false;c=String(c).trim();if(!c)return false;
+ while(!synCidOk(c)){c=await askTxt('الـClient ID لازم ينتهي بـ .apps.googleusercontent.com\nاللي اتلصق: '+c+'\n\n'+synCidHelp(),c);if(c===null)return false;c=String(c).trim();if(!c)return false}
  return synSetCid(c)}
-function synInit(){const w=document.getElementById('who');if(w&&!document.getElementById('synbtn')){const b=document.createElement('button');b.id='synbtn';b.className='b o s';b.onclick=()=>{if(!synMeta().cid){if(!synAskCid())return}synSync()};w.insertAdjacentElement('afterend',b)}synBadge();try{SYN.snap=JSON.stringify(S)}catch(e){}setTimeout(synOpenPull,1500);window.addEventListener('beforeunload',e=>{if(synMeta().dirty&&synMeta().cid){e.preventDefault();e.returnValue=''}})}
+function synInit(){const w=document.getElementById('who');if(w&&!document.getElementById('synbtn')){const b=document.createElement('button');b.id='synbtn';b.className='b o s';b.onclick=async()=>{if(!synMeta().cid){if(!await synAskCid())return}synSync()};w.insertAdjacentElement('afterend',b)}synBadge();try{SYN.snap=JSON.stringify(S)}catch(e){}setTimeout(synOpenPull,1500);window.addEventListener('beforeunload',e=>{if(synMeta().dirty&&synMeta().cid){e.preventDefault();e.returnValue=''}})}
 function syncInit(){return synInit()} /* live alias: wrappers (update check, bell, supabase) rebind synInit later */
 function synCard(){const m=synMeta();return `<div class="card"><h2>مزامنة جوجل درايف (فتح البرنامج من أي جهاز)</h2>
 <div class="note">البرنامج بيحفظ على درايف بتاعك في فولدر مخفي خاص بيه (drive.appdata): <b>نسخة مشفّرة بس</b>، وجوجل ملوش مفتاح فكها. بتتفك بكلمة سر البرنامج على جهازك. مفاتيح الـAPI وصور البطاقات <b>مش</b> بتتزامن (بتتكتب على كل جهاز).</div>
@@ -1909,7 +1928,7 @@ function synCard(){const m=synMeta();return `<div class="card"><h2>مزامنة 
 <div class="row" style="margin-top:8px;border-top:1px dashed #ccc;padding-top:8px"><span>ملفات الشركة الخاصة (دليل الموردين وقوالب الشركات):</span><button class="b o" onclick="document.getElementById('privupd').click()">تحديث private_pack.json</button><button class="b o" onclick="privExportStored()" title="احتفظ بنسخة من الملف اللي على الجهاز">تنزيل نسخة من الملف</button><input type="file" id="privupd" accept=".json" style="display:none" onchange="privUpdate(this)"></div></div>`}
 /* lock-screen link: new device pulls the encrypted data from Drive before login */
 function syncLockLink(inner){if(inner.indexOf('id="lu"')<0)return '';return `<div style="margin-top:14px;border-top:1px solid #ddd;padding-top:10px"><a href="#" onclick="synNewDevice();return false" style="font-size:13px">☁ جهاز جديد؟ سجّل دخول جوجل وهات بياناتي من درايف</a><div id="synlk" class="muted" style="font-size:12px"></div></div>`}
-async function synNewDevice(cidArg){const lk=t=>{const e=document.getElementById('synlk');if(e)e.textContent=t};try{if(cidArg&&String(cidArg).trim())synSetCid(cidArg);let m=synMeta();if(!m.cid){if(!synAskCid())return;m=synMeta()}
+async function synNewDevice(cidArg){const lk=t=>{const e=document.getElementById('synlk');if(e)e.textContent=t};try{if(cidArg&&String(cidArg).trim())synSetCid(cidArg);let m=synMeta();if(!m.cid){if(!await synAskCid())return;m=synMeta()}
   const db=usersDb();if(db&&db.users&&db.users.length&&!confirm('الجهاز ده فيه بيانات متسجلة بالفعل. تنزيل درايف هيستبدلها. تكمل؟'))return;lk('بيسجل دخول جوجل...');await synEnsure(true);lk('بيدور على نسخة...');const list=await drList();const {j}=await synRemoteHead(list);if(!j)return lk('مفيش نسخة على درايف بالحساب ده.');
   await synPullApply(j,list);lk('اتنزّلت ✓ ادخل بنفس اسم المستخدم وكلمة السر.');showLogin()}catch(e){lk(e.message||String(e))}}
 
@@ -2168,8 +2187,8 @@ function lstName(key,i,v){const L=S.lists[key];v=String(v||'').trim();if(key==='
 function lstMove(key,i,d){const L=S.lists[key],j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];save();render()}
 function lstAdd(key){const L=S.lists[key];let b=({status:'حالة جديدة',shipst:'حالة جديدة',cats:'تخصص جديد',curs:'NEW'})[key],n=b,k=1;while(L.some(x=>x.n===n))n=b+' '+(++k);const o={n};if(key==='status'){o.k='c'+uid();o.qc=0;o.dn=0}if(key==='shipst')o.k='c'+uid();L.push(o);save();render()}
 function lstFlag(i,f,v){S.lists.status[i][f]=v?1:0;save();render()}
-function lstDel(key,i){const L=S.lists[key],o=L[i];if(o.k&&!/^c/.test(o.k)){alert('دي حالة نظام مربوطة بالحركة التلقائية: تقدر تغيّر اسمها بس.');return}const u=lstUsage(key,o.n);
- if(u>0){const others=L.filter((x,j)=>j!==i);const blank=(key==='cats'||key==='curs');const menu=(blank?['0) (فاضي)']:[]).concat(others.map((x,j)=>(j+1)+') '+x.n)).join('\n');const a=prompt(u+' سجل مستخدم "'+o.n+'". اكتب رقم القيمة اللي هتتنقل لها (أو Cancel للإلغاء):\n'+menu);if(a==null)return;const idx=parseInt(a,10);let to;if(blank&&idx===0)to='';else if(idx>=1&&idx<=others.length)to=others[idx-1].n;else{alert('رقم غير صحيح. اتلغى الحذف.');return}lstMap(key,o.n,to)}
+async function lstDel(key,i){const L=S.lists[key],o=L[i];if(o.k&&!/^c/.test(o.k)){alert('دي حالة نظام مربوطة بالحركة التلقائية: تقدر تغيّر اسمها بس.');return}const u=lstUsage(key,o.n);
+ if(u>0){const others=L.filter((x,j)=>j!==i);const blank=(key==='cats'||key==='curs');const menu=(blank?['0) (فاضي)']:[]).concat(others.map((x,j)=>(j+1)+') '+x.n)).join('\n');const a=await askTxt(u+' سجل مستخدم "'+o.n+'". اكتب رقم القيمة اللي هتتنقل لها (أو Cancel للإلغاء):\n'+menu);if(a==null)return;const idx=parseInt(a,10);let to;if(blank&&idx===0)to='';else if(idx>=1&&idx<=others.length)to=others[idx-1].n;else{alert('رقم غير صحيح. اتلغى الحذف.');return}lstMap(key,o.n,to)}
  else if(!confirm('حذف "'+o.n+'"؟'))return;L.splice(i,1);save();render()}
 function listsCard(){if(myRole()!=='admin')return '';listsEnsure();const L=S.lists;
  const row=(key,o,i)=>{const sys=o.k&&!/^c/.test(o.k);return `<tr><td><input value="${esc(o.n)}" onchange="lstName('${key}',${i},this.value)"></td>${key==='status'?`<td style="text-align:center"><input type="checkbox" style="width:auto" ${o.qc?'checked':''} onchange="lstFlag(${i},'qc',this.checked)"></td><td style="text-align:center"><input type="checkbox" style="width:auto" ${o.dn?'checked':''} onchange="lstFlag(${i},'dn',this.checked)"></td>`:''}<td style="white-space:nowrap"><button class="b s o" onclick="lstMove('${key}',${i},-1)">▲</button> <button class="b s o" onclick="lstMove('${key}',${i},1)">▼</button> ${sys?'<span class="tag t-gr" title="حالة نظام: تتسمى بس">نظام</span>':`<button class="b s r" onclick="lstDel('${key}',${i})">حذف</button>`}</td></tr>`};
@@ -2226,7 +2245,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121540';
+const BUILD_ID='202612121550';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -3563,8 +3582,8 @@ function poAdd(){poEnsure();const o=poNew();S.po.list.push(o);S.po.cur=o.id;save
 function poDup(){const c=poCur();if(!c)return;const o=JSON.parse(JSON.stringify(c));o.id=uid();o.poNo='';o.items.forEach(it=>it.id=uid());S.po.list.push(o);S.po.cur=o.id;save();render()}
 function poDel(){const c=poCur();if(!c||!confirm('حذف أمر التوريد ده؟'))return;S.po.list=S.po.list.filter(x=>x.id!==c.id);S.po.cur=S.po.list[0]?S.po.list[0].id:null;save();render()}
 function poPick(id){S.po.cur=id;save();render()}
-function poFill(){const r=R();const o=poCur();if(!r||!o)return;const qs=r.quotes||[];if(!qs.length)return alert('الطلب الحالي مفيهوش عروض موردين.');
- const names=qs.map((q,i)=>(i+1)+') '+(q.supplier||'بدون اسم')+' ('+(q.currency||'')+')').join('\n');const n=parseInt(prompt('اختار رقم عرض المورد:\n'+names,'1'),10);const q=qs[n-1];if(!q)return;
+async function poFill(){const r=R();const o=poCur();if(!r||!o)return;const qs=r.quotes||[];if(!qs.length)return alert('الطلب الحالي مفيهوش عروض موردين.');
+ const names=qs.map((q,i)=>(i+1)+') '+(q.supplier||'بدون اسم')+' ('+(q.currency||'')+')').join('\n');const n=parseInt(await askTxt('اختار رقم عرض المورد:\n'+names,'1'),10);const q=qs[n-1];if(!q)return;
  if(o.items.some(it=>String(it.desc).trim())&&!confirm('ده هيستبدل البنود الحالية. تكمل؟'))return;
  o.supplier=q.supplier||o.supplier;o.cur=q.currency||o.cur;o.project=o.project||r.subject||'';
  o.items=(r.items||[]).map((it,k)=>{const p=(q.p&&q.p[it.id])||{};return {id:uid(),no:String(it.no||k+1),desc:String(p.offered||it.desc||'').trim()+(it.pn&&!String(p.offered||it.desc||'').includes(it.pn)?'\n- P/N: '+it.pn:''),qty:String(it.qty||p.qty||1),unit:String(p.unit||'')}});
@@ -3605,7 +3624,7 @@ async function supaTest(){const say=t=>{SUPA.msg=t;SUPA.err=false;const e=docume
   say('تمام ✓ القراءة والكتابة شغالة ('+((Date.now()-t0)/1000).toFixed(1)+' ثانية) — '+rt)}catch(err){SUPA.msg=err.message||String(err);SUPA.err=true;const e=document.getElementById('supast');if(e){e.textContent=SUPA.msg;e.style.color='#c62828'}}}
 /* ---- new device (lock screen) ---- */
 async function supaNewDevice(){const lk=t=>{const e=document.getElementById('supalk');if(e)e.textContent=t};try{let m=supaMeta();
- if(!m.url||!m.key){const u=prompt('الصق Project URL بتاع Supabase:');if(!u)return;const k=prompt('الصق anon public key:');if(!k)return;supaSetMeta({url:u.trim(),key:k.trim(),on:true});m=supaMeta()}
+ if(!m.url||!m.key){const u=await askTxt('الصق Project URL بتاع Supabase:');if(!u)return;const k=await askTxt('الصق anon public key:');if(!k)return;supaSetMeta({url:u.trim(),key:k.trim(),on:true});m=supaMeta()}
  const db=usersDb();if(db&&db.users&&db.users.length&&!confirm('الجهاز ده فيه بيانات متسجلة. التنزيل من Supabase هيستبدلها. تكمل؟'))return;
  lk('بيدور على نسخة...');const row=await supaHead();if(!row)return lk('مفيش نسخة على Supabase لسه.');
  await supaApplyRow(row);lk('اتنزّلت ✓ سجّل دخول بكلمة سر البرنامج.')}catch(e){lk(e.message||String(e))}}
