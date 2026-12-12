@@ -2217,7 +2217,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121450';
+const BUILD_ID='202612121500';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -3186,9 +3186,25 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
   const n=ps.length;ps.forEach((p,i)=>{const pn=p.querySelector('.pgfoot');if(pn)pn.textContent='Page '+(i+1)+' of '+n})};
  /* التقسيم بيتظبط على سياق الرسم الفعلي (نفس الـwrapper اللي بيتحول صورة)، مش على سياق الـiframe:
     أي صفحة محتواها لامس الفوتر، آخر بلوك فيها بينزل أول الصفحة اللي بعدها */
+ /* عناوين زي "Terms & Conditions:" / "Prices:" مينفعش تقف آخر صفحة لوحدها: بتنزل مع اللي بعدها */
+ const isHead=e=>{if(!e||e.tagName!=='P')return false;
+  const t=(e.textContent||'').replace(/\s+/g,' ').trim();
+  if(!t||t.length>90)return false;
+  return /[:：]\s*$/.test(t)};
+ const fixHeads=()=>{let ch=false;
+  for(let i=0;i<pages.length-1;i++){
+   const c=pages[i].querySelector('.isocont');if(!c)continue;
+   let guard=0;
+   while(guard++<4){const last=c.lastElementChild;
+    if(!last||!isHead(last))break;
+    const n=pages[i+1].querySelector('.isocont');if(!n)break;
+    n.insertBefore(last,n.firstChild);ch=true}
+  }
+  return ch};
  let pr=null;
- for(let it=0;it<8;it++){
+ for(let it=0;it<10;it++){
   finalize(pages);
+  if(fixHeads()){pr=isoProbe(pages,W,H,FTRD,isoStyles(fl));if(pr.worst<=0)break}
   pr=isoProbe(pages,W,H,FTRD,isoStyles(fl));
   if(pr.worst<=0)break;
   let changed=false;
