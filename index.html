@@ -2218,7 +2218,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121510';
+const BUILD_ID='202612121520';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -3066,7 +3066,7 @@ async function isoFlow(blob){const {f,idoc}=await isoIframe();
  const _art=sec.querySelector('article')||sec;
  const _cw=Math.max(120,W-_pl-_pr);
  const _hH=hdrEl?hdrEl.getBoundingClientRect().height:0,_fH=(sec.querySelector('footer')||{}).getBoundingClientRect?sec.querySelector('footer').getBoundingClientRect().height:0;
- const _ch=Math.max(160,H-_pt-Math.max(_pb,48+_fH)-_hH-70);
+ const _ch=Math.max(160,H-_pt-Math.max(_pb,48+_fH)-_hH-110);
  [..._art.querySelectorAll('img')].forEach(im=>{try{const par=im.parentElement;
   let iw=im.getBoundingClientRect().width,ih=im.getBoundingClientRect().height;
   if(!iw||!ih){iw=im.naturalWidth||0;ih=im.naturalHeight||0}
@@ -3193,8 +3193,11 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
  /* عناوين زي "Terms & Conditions:" / "Prices:" مينفعش تقف آخر صفحة لوحدها: بتنزل مع اللي بعدها */
  const isHead=e=>{if(!e||e.tagName!=='P')return false;
   const t=(e.textContent||'').replace(/\s+/g,' ').trim();
-  if(!t||t.length>90)return false;
+  if(!t)return false;
+  if(/^Attachment\s*:/i.test(t))return true; /* عنوان المرفق يفضل مع صورته */
+  if(t.length>90)return false;
   return /[:：]\s*$/.test(t)};
+ const isEmptyP=e=>e&&e.tagName==='P'&&!(e.textContent||'').trim()&&!e.querySelector('img,svg,table');
  const fixHeads=()=>{let ch=false;
   for(let i=0;i<pages.length-1;i++){
    const c=pages[i].querySelector('.isocont');if(!c)continue;
@@ -3205,9 +3208,17 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
     n.insertBefore(last,n.firstChild);ch=true}
   }
   return ch};
+ /* صفحات فاضية (أسطر فاضية بس) تتشال: مالهاش لازمة في الملف */
+ const dropSpacers=()=>{let ch=false;
+  for(let i=pages.length-1;i>0;i--){
+   const c=pages[i].querySelector('.isocont');if(!c)continue;
+   if([...c.children].some(e=>!isEmptyP(e)))continue;
+   const el=pages[i];pages.splice(i,1);try{el.remove()}catch(e){}ch=true}
+  return ch};
  let pr=null;
- for(let it=0;it<10;it++){
+ for(let it=0;it<12;it++){
   finalize(pages);
+  dropSpacers();
   if(fixHeads()){pr=isoProbe(pages,W,H,FTRD,isoStyles(fl));if(pr.worst<=0)break}
   pr=isoProbe(pages,W,H,FTRD,isoStyles(fl));
   if(pr.worst<=0)break;
@@ -3215,18 +3226,28 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
   for(let pi=pages.length-1;pi>=0;pi--){
    const gap=pr.gaps[pi];if(gap==null||gap>=24)continue;
    const cont=pages[pi].querySelector('.isocont');if(!cont)continue;
-   if(cont.children.length>1){ /* آخر بلوك ينزل أول الصفحة اللي بعدها */
-    const last=cont.lastElementChild;
+   const lastB=cont.lastElementChild;if(!lastB)continue;
+   const lastH=lastB.getBoundingClientRect().height;
+   const tooTall=lastH>baseAvail-8; /* البلوك لوحده أكبر من مساحة الصفحة: النقل مش هيحل، لازم يتصغّر */
+   const hasImg=!!lastB.querySelector('img');
+   if(cont.children.length>1&&!tooTall&&!hasImg){ /* آخر بلوك ينزل أول الصفحة اللي بعدها */
+    if(isEmptyP(lastB)){cont.removeChild(lastB);changed=true;continue} /* سطر فاضي: يتشال بدل ما ياخد صفحة */
     if(!pages[pi+1]){const nc=mkPage();pages.splice(pi+1,0,nc)}
     const nxt=pages[pi+1]?pages[pi+1].querySelector('.isocont'):null;
-    if(nxt){nxt.insertBefore(last,nxt.firstChild);changed=true}
-   } else { /* بلوك واحد مش بيتقسم: نصغّر الصورة اللي جواه بالعرض بدل ما نقطع نص */
-    const last=cont.lastElementChild;if(!last)continue;
+    if(nxt){nxt.insertBefore(lastB,nxt.firstChild);changed=true}
+   } else { /* بلوك واحد مش بيتقسم (أو أطول من الصفحة): نصغّر الصورة اللي جواه بدل ما نقطع نص */
+    const last=lastB;
     const save=24-gap;if(save<=0)continue;
     const im=last.querySelector('img');
     if(im){const iw=im.getBoundingClientRect().width,ih=im.getBoundingClientRect().height;
      if(iw>2&&ih>2){const k=Math.max(0.3,(ih-save-6)/ih);
-      im.style.width=Math.round(iw*k)+'px';im.style.height=Math.round(ih*k)+'px';changed=true;continue}}
+      im.style.width=Math.round(iw*k)+'px';im.style.height=Math.round(ih*k)+'px';im.style.maxWidth='none';
+      /* البلوك اللي حوالين الصورة بيبقى ارتفاعه ثابت بالبكسل: لازم يتصغّر هو كمان */
+      let up=im.parentElement;
+      while(up&&up!==last.parentElement){const uh=up.getBoundingClientRect().height;
+       if(uh>2&&/(^|;)\s*height\s*:/.test(up.getAttribute('style')||'')){up.style.height=Math.round(uh*k)+'px';up.style.overflow='hidden'}
+       up=up.parentElement}
+      changed=true;continue}}
     const h0=last.getBoundingClientRect().height;
     if(h0<=0)continue;
     const k=Math.max(0.6,(h0-save-4)/h0);
@@ -3238,12 +3259,17 @@ async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=
   if(!changed)break;
  }
  /* حرس التصدير: لو أي صفحة فيها المحتوى لامس الفوتر أو مقاسها مش A4، نوقف ونقول بصراحة */
+ finalize(pages);dropSpacers();finalize(pages);
+ pr=isoProbe(pages,W,H,FTRD,isoStyles(fl));
  const gaps=(pr&&pr.gaps)||[];
+ const MINOK=4; /* أقل مسافة مقبولة فعلًا بين آخر سطر والفوتر؛ أقل من كده = تراكب حقيقي */
  const bad=[];
- if(pr&&pr.worst>0)bad.push('المحتوى داخل على الفوتر ('+pr.worst+'px)');
+ const tight=[];
+ gaps.forEach((g,i)=>{if(g<MINOK)tight.push('صفحة '+(i+1)+' ('+Math.round(g)+'px)')});
+ if(tight.length)bad.push('المحتوى داخل على الفوتر في '+tight.slice(0,4).join('، '));
  pages.forEach((p,i)=>{const pH=p.getBoundingClientRect().height;
   if(Math.abs(pH-H)>2)bad.push('صفحة '+(i+1)+': مقاسها '+Math.round(pH)+' مش '+H)});
- if(bad.length)throw new Error('تعذر تجهيز PDF سليم: '+bad.slice(0,4).join(' / '));
+ if(bad.length)throw new Error('مش قادر أطلع PDF سليم: '+bad.slice(0,4).join(' / ')+'. جرّب تقلل عدد البنود في العرض أو تصغّر المرفقات، أو نزّل Word واعمله Save as PDF.');
  return {pages,W,H,gaps}}
 function isoStyles(fl){let s=ISOCSS+'\n';fl.idoc.head.querySelectorAll('style').forEach(st=>{s+=st.textContent+'\n'});return s}
 async function rasterPng(el,styles,scale){const r=el.getBoundingClientRect();const w=Math.ceil(r.width)||794,h=Math.ceil(r.height)||1123;
@@ -3270,7 +3296,7 @@ async function docToPdfBlob(blob,prog){if(!window.PDFLib)throw new Error('مكت
 }
 async function isoPrintDoc(blob,title){let root=document.getElementById('printroot');if(!root){root=document.createElement('div');root.id='printroot';document.body.appendChild(root)}
  toast('بيجهز الـPDF... في نافذة الطباعة اختار Save as PDF');let fl=null;
- try{fl=await isoFlow(blob);await isoPaginate(fl)}catch(e){toast('');if(fl)try{fl.f.remove()}catch(x){};return alert('تعذر تجهيز الـPDF: '+e.message)}
+ try{fl=await isoFlow(blob);await isoPaginate(fl)}catch(e){toast('');if(fl)try{fl.f.remove()}catch(x){};return alert(/^مش قادر/.test(e.message||'')?e.message:'تعذر تجهيز الـPDF: '+e.message)}
  const host=fl.f;host.style.cssText='position:static;left:auto;top:auto;width:auto;height:auto;border:0;background:#fff';
  root.innerHTML='';root.appendChild(host);
  const old=document.title;document.title=title;document.body.classList.add('printing');toast('');
@@ -3280,7 +3306,7 @@ issueTechPdf=async function(){const r=R();if(!techCheck(r))return;
  toast('بيولّد الـPDF...');await isoWait(60);
  try{const pdf=await docToPdfBlob(await buildTech(r),(i,n)=>toast('بيولّد الـPDF... صفحة '+i+' من '+n));
   dl(pdf,techName(r)+'.pdf');r.techAt=todayStr();save();toast('الـPDF جاهز ✓');setTimeout(()=>toast(''),2600)}
- catch(e){toast('');alert('تعذر تجهيز الـPDF: '+e.message)}};
+ catch(e){toast('');alert(/^مش قادر/.test(e.message||'')?e.message:'تعذر تجهيز الـPDF: '+e.message)}};
 issueTechPdfPrint=async function(){const r=R();if(!techCheck(r))return;await isoPrintDoc(await buildTech(r),techName(r))};
 /* ===== v6d:end ===== */
 /* ================= v6c: supplier Purchase Order tab (built on the user's own PO .docx as template) ================= */
