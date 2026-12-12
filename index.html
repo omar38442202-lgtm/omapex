@@ -2283,7 +2283,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121615';
+const BUILD_ID='202612121630';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -2994,8 +2994,41 @@ function supaSetMeta(o){localStorage.setItem(SUPA_META,JSON.stringify(Object.ass
 function supaOn(){const m=supaMeta();return m.on&&!!m.url&&!!m.key&&m.mode!=='drive'}
 function supaMsg(m,err){SUPA.msg=m;SUPA.err=!!err;const e=document.getElementById('supast');if(e){e.textContent=m;e.style.color=err?'#c62828':'#2e7d32'}}
 function supaRest(p){return supaMeta().url.replace(/\/+$/,'')+'/rest/v1/'+p}
-function supaHdr(x){const m=supaMeta();return Object.assign({apikey:m.key,Authorization:'Bearer '+m.key},x||{})}
-async function supaFetch(path,opt){opt=opt||{};let r;try{r=await fetch(supaRest(path),Object.assign({},opt,{headers:supaHdr(opt.headers)}))}catch(e){throw new Error('مفيش اتصال بـSupabase. ممكن الشبكة حاجباه أو مفيش نت.')}
+/* ---- v6f: anonymous sign-in (the RLS policy is owner = auth.uid(), so every device needs a session) ---- */
+const SUPA_SES='rfq_supa_session_v1';
+function supaSesGet(){try{return JSON.parse(localStorage.getItem(SUPA_SES)||'null')}catch(e){return null}}
+function supaSesSet(o){try{if(o)localStorage.setItem(SUPA_SES,JSON.stringify(o));else localStorage.removeItem(SUPA_SES)}catch(e){}}
+function supaAuthErr(e){
+ const t=((e&&(e.message||e.msg||e.error_description))||'')+' '+((e&&(e.code||e.error_code))||'')+' '+((e&&e.status)||'');
+ if(/anonymous|provider[_ ]?disabled|signups?[_ ]?not[_ ]?allowed|anonymous_provider_disabled/i.test(t))
+  return new Error('المشروع ده مقفول فيه تسجيل الدخول المجهول (Anonymous). افتح لوحة Supabase ← Authentication ← Sign In / Providers ← Anonymous، فعّله، وبعدين جرّب تاني.');
+ return new Error('Supabase رفض إنه يعمل جلسة: '+((e&&(e.message||e.msg))||'خطأ غير معروف'));
+}
+async function supaAuthCall(path,body){
+ const m=supaMeta();const base=m.url.replace(/\/+$/,'');
+ let r,j={};
+ try{r=await fetch(base+'/auth/v1/'+path,{method:'POST',headers:{apikey:m.key,'Content-Type':'application/json'},body:JSON.stringify(body||{})})}catch(e){throw new Error('مفيش اتصال بـSupabase. ممكن الشبكة حاجباه أو مفيش نت.')}
+ try{j=await r.json()}catch(e){}
+ if(!r.ok)throw supaAuthErr({message:j.msg||j.message||j.error_description,code:j.error_code||j.code,status:r.status});
+ return j;
+}
+function supaSesFrom(j){const now=Date.now();return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:now+(((+j.expires_in||3600)-60)*1000),uid:(j.user&&j.user.id)||''}}
+async function supaSession(force){
+ const m=supaMeta();if(!m.url||!m.key)throw new Error('املأ الرابط والمفتاح الأول.');
+ let ses=supaSesGet();
+ if(ses&&ses.access_token&&Date.now()<ses.expires_at&&!force){SUPA.tok=ses.access_token;return ses}
+ if(ses&&ses.refresh_token){
+  try{const j=await supaAuthCall('token?grant_type=refresh_token',{refresh_token:ses.refresh_token});ses=supaSesFrom(j);supaSesSet(ses);SUPA.tok=ses.access_token;return ses}
+  catch(e){if(/مجهول|Anonymous/.test(e.message||''))throw e}
+ }
+ const j=await supaAuthCall('signup',{});ses=supaSesFrom(j);
+ if(!ses.access_token)throw new Error('Supabase مداش جلسة. اتأكد إن Anonymous sign-ins مفعّل في المشروع.');
+ supaSesSet(ses);SUPA.tok=ses.access_token;return ses;
+}
+async function supaSignOutLocal(){supaSesSet(null);SUPA.tok=null}
+
+function supaHdr(x){const m=supaMeta();return Object.assign({apikey:m.key,Authorization:'Bearer '+(SUPA.tok||m.key)},x||{})}
+async function supaFetch(path,opt){opt=opt||{};await supaSession();let r;try{r=await fetch(supaRest(path),Object.assign({},opt,{headers:supaHdr(opt.headers)}))}catch(e){throw new Error('مفيش اتصال بـSupabase. ممكن الشبكة حاجباه أو مفيش نت.')}
  if(r.status===401||r.status===403)throw new Error('Supabase رفض المفتاح (401/403). تأكد إنك نسخت anon public key صح.')
  if(r.status===404)throw new Error('الجداول مش موجودة (404). الصق كود الإعداد من الدليل في SQL Editor الأول.')
  if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error('Supabase '+r.status+': '+t)}return r}
@@ -3034,12 +3067,17 @@ function supaLoadLib(){if(window.supabase&&window.supabase.createClient)return P
  SUPA.lib=new Promise((res,rej)=>{const s=document.createElement('script');s.src=SUPA_LIB;s.onload=res;s.onerror=()=>rej(new Error('no-lib'));document.head.appendChild(s)});return SUPA.lib}
 function supaStartPoll(){if(SUPA.poll||!supaOn())return;SUPA.poll=setInterval(()=>{if(!document.hidden&&!SUPA.busy)supaPull(true)},20000)}
 async function supaSubscribe(){if(SUPA.chan||!supaOn())return;try{await supaLoadLib()}catch(e){supaStartPoll();return}
- try{const m=supaMeta();SUPA.sb=window.supabase.createClient(m.url,m.key);
+ try{const m=supaMeta();
+  let tok=null;try{tok=(await supaSession()).access_token}catch(e){supaStartPoll();if(!/مجهول|Anonymous/.test(e.message||''))supaMsg(e.message,true);return}
+  SUPA.sb=window.supabase.createClient(m.url,m.key,{auth:{storageKey:'omapex-supa-auth',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  try{if(SUPA.sb.realtime&&SUPA.sb.realtime.setAuth)SUPA.sb.realtime.setAuth(tok)}catch(e){}
   SUPA.chan=SUPA.sb.channel('oma-main').on('postgres_changes',{event:'*',schema:'public',table:'oma_kv',filter:'id=eq.main'},pl=>{try{const r=pl.new&&pl.new.rev;if(r!=null&&r!==supaMeta().base){if(!SUPA.busy)supaPull(true)}}catch(e){}})
    .subscribe(st=>{if(st==='SUBSCRIBED'){SUPA.rt=true;if(SUPA.poll){clearInterval(SUPA.poll);SUPA.poll=null}}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){SUPA.rt=false;supaStartPoll()}})}catch(e){supaStartPoll()}}
 /* ---- adopt URL/key propagated inside the encrypted store ---- */
 function supaAdoptKeys(){try{if(S&&S.supa&&S.supa.url&&S.supa.key){const m=supaMeta();if(!m.url||!m.key){supaSetMeta({url:S.supa.url,key:S.supa.key,on:true});supaSubscribe()}}}catch(e){}}
-function supaSetCfg(url,key,on){url=String(url||'').trim();key=String(key||'').trim();supaSetMeta({url,key,on:!!on});
+function supaSetCfg(url,key,on){url=String(url||'').trim();key=String(key||'').trim();const prev=supaMeta();
+ if(prev.url!==url||prev.key!==key){supaSignOutLocal();try{if(SUPA.chan&&SUPA.sb)SUPA.sb.removeChannel(SUPA.chan)}catch(e){}SUPA.chan=null;SUPA.rt=false;SUPA.sb=null;supaSetMeta({base:0})}
+ supaSetMeta({url,key,on:!!on});
  try{if(url&&key&&typeof S!=='undefined'&&S){S.supa={url,key};save()}}catch(e){}
  if(on&&url&&key){supaSubscribe();supaPull(true)}}
 function supaSetMode(mode){supaSetMeta({mode});if(mode==='supa'){clearTimeout(SYN.timer)}if(mode!=='drive')supaSubscribe();render()}
@@ -3722,13 +3760,14 @@ if(!ALLTABS.some(t=>t[0]==='po')){const i=ALLTABS.findIndex(t=>t[0]==='fin');ALL
 const _navOrderPO=navOrder;navOrder=function(){const o=_navOrderPO();if(!o.includes('po')){const i=o.indexOf('fin');o.splice(i<0?o.length:i+1,0,'po')}return o};
 async function supaTest(){const say=t=>{SUPA.msg=t;SUPA.err=false;const e=document.getElementById('supast');if(e){e.textContent=t;e.style.color='#2e7d32'}};const t0=Date.now();
  try{say('بيتصل...');const m=supaMeta();if(!m.url||!m.key)throw new Error('املأ الرابط والمفتاح الأول.');
+  const ses=await supaSession();if(!ses||!ses.access_token)throw new Error('مفيش جلسة على Supabase.');
   await supaHead();
   await supaFetch('oma_kv',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id:'probe',rev:0,payload:{probe:Date.now()}})});
   const r=await supaFetch('oma_kv?id=eq.probe&select=rev');const j=await r.json();if(!j||!j[0])throw new Error('الكتابة تمت بس القراءة رجعت فاضي.');
   await supaFetch('oma_kv?id=eq.probe',{method:'DELETE'});
   let rt='polling';
   try{await Promise.race([supaLoadLib(),new Promise((_,rej)=>setTimeout(rej,6000))]);rt='realtime جاهز'}catch(e){rt='المكتبة مش واصلة → هيزامن كل 20 ثانية (لسه أسرع من Drive)'}
-  say('تمام ✓ القراءة والكتابة شغالة ('+((Date.now()-t0)/1000).toFixed(1)+' ثانية) — '+rt)}catch(err){SUPA.msg=err.message||String(err);SUPA.err=true;const e=document.getElementById('supast');if(e){e.textContent=SUPA.msg;e.style.color='#c62828'}}}
+  say('تمام ✓ الجلسة شغالة والقراءة والكتابة شغالة ('+((Date.now()-t0)/1000).toFixed(1)+' ثانية) — '+rt)}catch(err){SUPA.msg=err.message||String(err);SUPA.err=true;const e=document.getElementById('supast');if(e){e.textContent=SUPA.msg;e.style.color='#c62828'}}}
 /* ---- new device (lock screen) ---- */
 async function supaNewDevice(){const lk=t=>{const e=document.getElementById('supalk');if(e)e.textContent=t};try{let m=supaMeta();
  if(!m.url||!m.key){const u=await askTxt('الصق Project URL بتاع Supabase:');if(!u)return;const k=await askTxt('الصق anon public key:');if(!k)return;supaSetMeta({url:u.trim(),key:k.trim(),on:true});m=supaMeta()}
