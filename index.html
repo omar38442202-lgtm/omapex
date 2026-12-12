@@ -1448,8 +1448,16 @@ async function buildTech(r){const pid=rpid(r);const tpl=PRDOCS[pid].tech.tpl;con
  const m={SUBJECT:r.subject,CLIENT:r.client,CLIENT2:r.clientShort?'“'+r.clientShort+'”':'',DATE:(String(r.tdate||'').trim()||todayStr()),INQ:r.no,FROMNAME:(rLang(r)==='ar'&&pfield(pid,'companyAr'))||pfield(pid,'fromName')||pfield(pid,'nameEn'),SIGNER:(rLang(r)==='ar'&&pfield(pid,'signAr'))||pfield(pid,'signerEn'),TITLE:(rLang(r)==='ar'&&pfield(pid,'titleAr'))||pfield(pid,'titleEn')};
  PDEF[pid].terms.forEach(t=>{m[t[3]]=T(t[0])});
  const rows=techItems(r).map(i=>tpl.rowTpl.replace('@@NO@@',()=>xe(i.no)).replace('@@QTY@@',()=>xe(i.qty)).replace('@@DESC@@',()=>(i.lines.length?i.lines:['']).map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join(''))).join('');
- const xml=tpl.head+fillTok(tpl.pre,m)+ISOPB+tpl.tblHead+rows+tpl.tblTail+fillTok(tpl.post,m);z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
+ const xml=tpl.head+stripTrailEmptyP(fillTok(tpl.pre,m))+ISOPB+tpl.tblHead+rows+tpl.tblTail+stripTrailEmptyP(fillTok(tpl.post,m));z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+/* آخر المستند/آخر المقدمة فيه فقرات فاضية كتير: في Word بتعمل صفحة فاضية. بنشيلها قبل ما نحط فاصل الصفحة. */
+function stripTrailEmptyP(xml){let out=String(xml||'');for(let i=0;i<300;i++){
+ const m=out.match(/<w:p(?:\s[^>]*)?>((?:(?!<\/w:p>)[\s\S])*)<\/w:p>\s*$/);
+ if(!m)break;const inner=m[1];
+ if(/<w:t(?:\s[^>]*)?>[^<]*\S/.test(inner))break;
+ if(/<w:drawing|<w:pict|<w:br\s+w:type="page"|<w:sectPr/.test(inner))break;
+ out=out.slice(0,m.index)}
+ return out}
 const ISOPB='<w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p>';
 const techName=r=>'Technical offer'+(rLang(r)==='ar'?' AR':'')+' - '+(r.no||'draft').replace(/[^\w\-]/g,'_');
 function techCheck(r){const miss=[];if(!r.no)miss.push('رقم الاستفسار');if(!r.client)miss.push('العميل');if(!r.items.length)miss.push('البنود');return !miss.length||confirm('ناقص: '+miss.join('، ')+'. تكمل؟')}
@@ -1482,7 +1490,7 @@ function techFromSup(){const r=R();const q=techQ(r);if(!q)return;let n=0;r.items
 function techFromRfq(){const r=R();r.techSup='';r.items.forEach(it=>{it.tdesc=null;it.tqty=''});save();render();toast('رجعت لوصف الطلب، والكمية فاضية')}
 function tf(k,label,w,ta){return `<label style="width:${w}">${label}<${ta?'textarea':'input'} dir="ltr" ${ta?'':'value="'+esc(T(k))+'"'} oninput="R().tech.${k}=this.value;save()">${ta?esc(T(k)):''}</${ta?'textarea':'input'}></label>`}
 function compSel(onchange,val){return `<label style="width:230px">الشركة (الهيدر والختم والموقّع)<select onchange="${onchange}">${PIDS().map(p=>`<option value="${p}" ${val===p?'selected':''}>${PDEF[p].label}</option>`).join('')}</select></label>`}
-function tTech(){const r=R();const pid=rpid(r);return `<div class="card"><h2>إصدار العرض الفني</h2><div class="row">${compSel("R().company=this.value;if(R().tech)R().tech={};save();render()",pid)}<button class="b g" onclick="issueTech()">تنزيل Word</button><button class="b" onclick="issueTechPdf()">تنزيل PDF</button><button class="b o" onclick="issueTechPdfPrint()">PDF من نافذة الطباعة</button><button class="b o" onclick="techPreview()">تحديث المعاينة</button></div>
+function tTech(){const r=R();const pid=rpid(r);return `<div class="card"><h2>إصدار العرض الفني</h2><div class="row">${compSel("R().company=this.value;if(R().tech)R().tech={};save();render()",pid)}<button class="b g" onclick="issueTech()">تنزيل Word</button><button class="b" onclick="issueTechPdf()">تنزيل PDF (نص حقيقي)</button><button class="b o" onclick="issueTechPdfPrint()">PDF صورة (احتياطي)</button><button class="b o" onclick="techPreview()">تحديث المعاينة</button></div>
 <p class="muted">بيطلع ملف docx بنفس قالب الشركة المختارة (الهيدر والفوتر والختم والتوقيع). <b>للـPDF الرسمي:</b> نزّل الـWord وافتحه في Microsoft Word واعمل Save as PDF (ده الأدق 100%). زرار "PDF تقريبي" بيطبع معاينة من المتصفح (نافذة الطباعة > Save as PDF) والترتيب فيه بيختلف عن الـWord (اتجاه العربي/الإنجليزي، الهيدر، ترتيب الأعمدة): استخدمه للمراجعة السريعة بس، ومتبعتوش للعميل من غير ما تراجعه. تعديل القالب نفسه (الختم، الهيدر، الموقّع) من تبويب "قوالب الشركات".</p>
 <div class="note">بيانات الغلاف (العميل والرقم والموضوع) من تبويب طلبات التسعير. <b>تاريخ العرض الفني</b> خانته تحت: لو سبتها فاضية بياخد تاريخ يوم التنزيل (النهارده).</div>
 <div class="row">${supSelTech(r)}<label style="width:170px">تاريخ العرض الفني<input dir="ltr" placeholder="${esc(todayStr())}" value="${esc(r.tdate||'')}" onchange="R().tdate=this.value.trim();save();render()"></label><button class="b o s" onclick="techFromSup()">تعبئة الوصف والكمية من العرض</button><button class="b s" onclick="techFromRfq()">مسح والرجوع للطلب</button></div>
@@ -1546,14 +1554,14 @@ async function buildFin(r){const pid=rpid(r);const tpl=addFinCols(PRDOCS[pid].te
  altLines(r,F,cur,rLang(r)==='ar').forEach(l=>totL.push(l));totL.push(vatStatement(r));{const _sl=shipLine(r,rLang(r)==='ar');if(_sl)totL.push(_sl)}
  const totP=totL.map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join('');
  const fixT=s=>s.replace(/Technical\s+Offer/gi,'Financial Offer');
- const xml=tpl.head+fixT(fillTok(tpl.pre,m))+ISOPB+tpl.tblHead+rows+tpl.tblTail+totP+fixT(fillTok(tpl.post,m));z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
+ const xml=tpl.head+stripTrailEmptyP(fixT(fillTok(tpl.pre,m)))+ISOPB+tpl.tblHead+rows+tpl.tblTail+totP+stripTrailEmptyP(fixT(fillTok(tpl.post,m)));z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
 const finName=r=>'Financial offer'+(rLang(r)==='ar'?' AR':'')+' - '+(r.no||'draft').replace(/[^\w\-]/g,'_');
 function finCheck(r){const F=finTotals(r);if(!r.finSup)return alert('اختار المورد المختار الأول (أو "إدخال يدوي").'),false;
  if(r.finSup==='__manual__'){if(F.miss)return alert('في '+F.miss+' بند من غير سعر بيع. سعّر كل البنود يدوي الأول.'),false}
  else if(F.miss&&!confirm(F.miss+' بند من غير سعر. تكمل؟'))return false;return techCheck(r)}
 async function issueFin(){const r=R();if(!finCheck(r))return;dl(await buildFin(r),finName(r)+'.docx');r.finAt=todayStr();save()}
-async function issueFinPdf(){const r=R();if(!finCheck(r))return;await printDoc(await buildFin(r),finName(r))}
+async function issueFinPdf(){const r=R();if(!finCheck(r))return;await isoPrintDoc(await buildFin(r),finName(r))}
 async function finPreview(){const e=document.getElementById('fpvbox');if(!e)return;if(!R().finSup){e.innerHTML='<div class="muted">اختار المورد الأول (أو "إدخال يدوي").</div>';return}e.innerHTML='<div class="muted">بيجهز المعاينة...</div>';try{const b=await buildFin(R());const box=document.createElement('div');await renderDoc(b,box);e.innerHTML='';e.appendChild(box)}catch(err){e.innerHTML='<div class="note">تعذر المعاينة: '+esc(err.message)+'</div>'}}
 function tFin(){const r=R();const {res}=analyse(r);const F=finTotals(r);const pid=rpid(r);
  return `<div class="card"><h2>إصدار العرض المالي</h2><div class="note">العرض المالي بيتعمل من نفس قالب العرض الفني للشركة المختارة (نفس الهيدر والختم والتوقيع) مع عمودين زيادة: Unit Price و Total. مفيش قالب منفصل. الأسعار بتتحسب من عرض المورد المختار + هامش الربح بعملة الأساس، وتقدر تعدل سعر أي بند يدوي.</div>
@@ -1564,7 +1572,7 @@ function tFin(){const r=R();const {res}=analyse(r);const F=finTotals(r);const pi
 <label>الشحن (Incoterm)<select onchange="R().incoterm=this.value;save();render()">${INCOT.map(x=>`<option value="${x[0]}" ${incot(r)===x[0]?'selected':''}>${x[0]} — ${esc(x[1])}</option>`).join('')}<option value="NONE" ${r.incoterm==='NONE'?'selected':''}>بدون — من غير سطر شحن</option></select></label></div>
 <p class="muted" style="margin-top:4px">${r.incoterm==='NONE'?'بدون: مش هيتحط سطر شحن في العروض.':esc(incotX(r)[0])+': '+esc(incotX(r)[3])} <details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--ac,#2a7)">كل الشروط وشرحها</summary><div style="direction:rtl;text-align:right;margin-top:6px">${INCOT.map(x=>`<div style="margin-bottom:4px"><b>${x[0]}</b> — ${esc(x[1])}: ${esc(x[3])}</div>`).join('')}</div></details></p>
 <p class="muted">لو العرض بعملة غير عملة الأساس (${esc(S.baseCur)}) اكتب العملة الصحيحة هنا بعد ما تتأكد إن الأسعار محوّلة بسعر الصرف اللي في الإعدادات.</p>
-<div class="row"><button class="b g" onclick="issueFin()">تنزيل Word</button><button class="b" onclick="issueFinPdf()">PDF تقريبي (من المتصفح)</button><button class="b o" onclick="finPreview()">معاينة</button></div>
+<div class="row"><button class="b g" onclick="issueFin()">تنزيل Word</button><button class="b" onclick="issueFinPdf()">تنزيل PDF (نص حقيقي)</button><button class="b o" onclick="finPreview()">معاينة</button></div>
 <div class="scroll"><table style="margin-top:10px"><tr><th>م</th><th>الوصف</th><th>الكمية</th><th>تكلفة الوحدة</th><th>سعر البيع للوحدة (قابل للتعديل)</th><th>الإجمالي</th></tr>${r.items.map((it,i)=>{const c=F.x&&F.x.per[it.id];return `<tr><td style="width:70px"><input value="${esc(it.no)}" oninput="R().items[${i}].no=this.value;save()"></td><td>${esc(it.desc)}</td><td>${esc(it.qty)}</td><td>${c==null||isNaN(c)?'-':c.toFixed(2)}</td><td style="width:140px"><input value="${esc(((r.finP||{})[it.id]!=null)?r.finP[it.id]:(isNaN(F.rows[i].up)?'':F.rows[i].up.toFixed(2)))}" oninput="(R().finP=R().finP||{})['${it.id}']=this.value;save()" onchange="render()"></td><td>${f2(F.rows[i].tt)||'-'}</td></tr>`}).join('')}<tr><td colspan="5"><b>الإجمالي</b></td><td><b>${f2(F.tot)}</b></td></tr>${F.vatMode==='add'?`<tr><td colspan="5">ضريبة القيمة المضافة (${F.vatPc}%)</td><td>${f2(F.vatAmt)}</td></tr><tr><td colspan="5"><b>الإجمالي شامل الضريبة</b></td><td><b>${f2(F.grand)}</b></td></tr>`:''}</table></div>
 <p class="muted">التكلفة لا تشمل شحن أو جمارك أو أي مصاريف غير مذكورة في عرض المورد. راجع الأرقام قبل ما تبعت.</p></div>
 <div class="card"><h2>معاينة</h2><div id="fpvbox" class="pvbox"><div class="muted">دوس "معاينة".</div></div></div>`}
@@ -2218,7 +2226,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121520';
+const BUILD_ID='202612121530';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -3294,20 +3302,47 @@ async function docToPdfBlob(blob,prog){if(!window.PDFLib)throw new Error('مكت
   const bytes=await pdf.save();return new Blob([bytes],{type:'application/pdf'})}
  finally{try{fl.f.remove()}catch(e){}}
 }
-async function isoPrintDoc(blob,title){let root=document.getElementById('printroot');if(!root){root=document.createElement('div');root.id='printroot';document.body.appendChild(root)}
- toast('بيجهز الـPDF... في نافذة الطباعة اختار Save as PDF');let fl=null;
- try{fl=await isoFlow(blob);await isoPaginate(fl)}catch(e){toast('');if(fl)try{fl.f.remove()}catch(x){};return alert(/^مش قادر/.test(e.message||'')?e.message:'تعذر تجهيز الـPDF: '+e.message)}
- const host=fl.f;host.style.cssText='position:static;left:auto;top:auto;width:auto;height:auto;border:0;background:#fff';
- root.innerHTML='';root.appendChild(host);
+/* PDF بنص حقيقي: نجهّز الصفحات المرقّمة في مستند الصفحة نفسها ونطبعها (Chrome «Save as PDF» أو طباعة أندرويد)
+   بدل ما كل صفحة تتحول صورة. كده الخطوط بتتضمّن والنص بيتحدد ويتنسخ ويتشاف. */
+async function isoPrintPrepare(blob){
+ const fl=await isoFlow(blob);let pages=[],W=794,H=1123;
+ try{const r=await isoPaginate(fl);pages=r.pages;W=r.W;H=r.H}catch(e){try{fl.f.remove()}catch(x){};throw e}
+ const styles=isoStyles(fl);
+ let root=document.getElementById('printroot');
+ if(!root){root=document.createElement('div');root.id='printroot';document.body.appendChild(root)}
+ /* shadow DOM: عزل كامل عن ستايل التطبيق (RTL، الجداول، الفونت) — نفس عزل الـiframe */
+ let sr=root.shadowRoot||root.attachShadow({mode:'open'});
+ sr.innerHTML='';
+ const st=document.createElement('style');
+ st.textContent=':host{all:initial;direction:ltr!important;text-align:left!important;display:block}\n'+styles+'\n.isopage{margin:0!important;box-shadow:none!important;page-break-after:always;break-after:page}\n.isopage:last-child{page-break-after:auto;break-after:auto}\n';
+ sr.appendChild(st);
+ pages.forEach(p=>sr.appendChild(document.adoptNode(p.cloneNode(true))));
+ let ps=document.getElementById('printpagecss');
+ if(!ps){ps=document.createElement('style');ps.id='printpagecss';document.head.appendChild(ps)}
+ ps.textContent='@media print{@page{size:'+(W*0.75).toFixed(2)+'pt '+(H*0.75).toFixed(2)+'pt;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important}#printroot{display:block!important}}';
+ try{fl.f.remove()}catch(e){}
+ return {root,n:pages.length,W,H};
+}
+async function isoPrintDoc(blob,title){
+ toast('بيجهز الـPDF...');
+ try{await isoPrintPrepare(blob)}catch(e){toast('');return alert(/^مش قادر/.test(e.message||'')?e.message:'تعذر تجهيز الـPDF: '+e.message)}
  const old=document.title;document.title=title;document.body.classList.add('printing');toast('');
- const done=()=>{document.body.classList.remove('printing');document.title=old;root.innerHTML='';window.removeEventListener('afterprint',done)};
- window.addEventListener('afterprint',done);setTimeout(()=>window.print(),250)}
+ const done=()=>{document.body.classList.remove('printing');document.title=old;const r=document.getElementById('printroot');if(r)r.innerHTML='';window.removeEventListener('afterprint',done)};
+ window.addEventListener('afterprint',done);
+ if(window.OmSave&&OmSave.print){
+  toast('اختار «حفظ كـ PDF» من نافذة الطباعة');
+  setTimeout(()=>{try{OmSave.print()}catch(e){toast('الطباعة مش متاحة هنا — استخدم زرار PDF صورة');setTimeout(()=>toast(''),7000)}setTimeout(done,60000)},200);return}
+ toast('في نافذة الطباعة اختار «Save as PDF»');setTimeout(()=>window.print(),250);
+}
+/* تنزيل PDF: النص الحقيقي أولًا (طباعة المتصفح)، والصورة احتياطي لو الطباعة مش متاحة */
 issueTechPdf=async function(){const r=R();if(!techCheck(r))return;
- toast('بيولّد الـPDF...');await isoWait(60);
- try{const pdf=await docToPdfBlob(await buildTech(r),(i,n)=>toast('بيولّد الـPDF... صفحة '+i+' من '+n));
+ r.techAt=todayStr();save();
+ await isoPrintDoc(await buildTech(r),techName(r))};
+issueTechPdfPrint=async function(){const r=R();if(!techCheck(r))return;
+ toast('بيولّد صورة الـPDF...');await isoWait(60);
+ try{const pdf=await docToPdfBlob(await buildTech(r),(i,n)=>toast('بيولّد صورة الـPDF... صفحة '+i+' من '+n));
   dl(pdf,techName(r)+'.pdf');r.techAt=todayStr();save();toast('الـPDF جاهز ✓');setTimeout(()=>toast(''),2600)}
  catch(e){toast('');alert(/^مش قادر/.test(e.message||'')?e.message:'تعذر تجهيز الـPDF: '+e.message)}};
-issueTechPdfPrint=async function(){const r=R();if(!techCheck(r))return;await isoPrintDoc(await buildTech(r),techName(r))};
 /* ===== v6d:end ===== */
 /* ================= v6c: supplier Purchase Order tab (built on the user's own PO .docx as template) ================= */
 const PO_KEY='private_po_tpl';
