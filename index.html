@@ -2999,15 +2999,18 @@ function supaSetMeta(o){localStorage.setItem(SUPA_META,JSON.stringify(Object.ass
 function supaOn(){const m=supaMeta();return m.on&&!!m.url&&!!m.key&&m.mode!=='drive'}
 function supaMsg(m,err){SUPA.msg=m;SUPA.err=!!err;const e=document.getElementById('supast');if(e){e.textContent=m;e.style.color=err?'#c62828':'#2e7d32'}}
 function supaRest(p){return supaMeta().url.replace(/\/+$/,'')+'/rest/v1/'+p}
-/* ---- v6f: anonymous sign-in (the RLS policy is owner = auth.uid(), so every device needs a session) ---- */
+/* ---- v6g: Supabase email+password account (one UID everywhere: site, desktop, phone) ---- */
 const SUPA_SES='rfq_supa_session_v1';
 function supaSesGet(){try{return JSON.parse(localStorage.getItem(SUPA_SES)||'null')}catch(e){return null}}
 function supaSesSet(o){try{if(o)localStorage.setItem(SUPA_SES,JSON.stringify(o));else localStorage.removeItem(SUPA_SES)}catch(e){}}
 function supaAuthErr(e){
  const t=((e&&(e.message||e.msg||e.error_description))||'')+' '+((e&&(e.code||e.error_code))||'')+' '+((e&&e.status)||'');
- if(/anonymous|provider[_ ]?disabled|signups?[_ ]?not[_ ]?allowed|anonymous_provider_disabled/i.test(t))
-  return new Error('المشروع ده مقفول فيه تسجيل الدخول المجهول (Anonymous). افتح لوحة Supabase ← Authentication ← Sign In / Providers ← Anonymous، فعّله، وبعدين جرّب تاني.');
- return new Error('Supabase رفض إنه يعمل جلسة: '+((e&&(e.message||e.msg))||'خطأ غير معروف'));
+ if(/invalid[_ ]login|invalid[_ ]credentials|invalid grant/i.test(t))return new Error('الإيميل أو كلمة السر غلط.');
+ if(/email[_ ]not[_ ]confirmed|not confirmed/i.test(t))return new Error('الإيميل لسه مش متأكد. افتح الرسالة اللي جت من Supabase واضغط التأكيد، وبعدين سجّل الدخول.');
+ if(/user[_ ]already[_ ]registered|already[_ ]registered|already exists/i.test(t))return new Error('الإيميل ده معمول عليه حساب قبل كده. استخدم "دخول" بدل "إنشاء حساب".');
+ if(/signups?[_ ]?not[_ ]?allowed|signup[_ ]disabled/i.test(t))return new Error('التسجيل بالإيميل مقفول في المشروع. افتح لوحة Supabase ← Authentication ← Sign In / Providers ← Email، وفعّل Email.');
+ if(/password/i.test(t)&&/least|short|weak/i.test(t))return new Error('كلمة السر ضعيفة. لازم 6 حروف على الأقل.');
+ return new Error('Supabase رفض الطلب: '+((e&&(e.message||e.msg))||'خطأ غير معروف'));
 }
 async function supaAuthCall(path,body){
  const m=supaMeta();const base=m.url.replace(/\/+$/,'');
@@ -3017,23 +3020,29 @@ async function supaAuthCall(path,body){
  if(!r.ok)throw supaAuthErr({message:j.msg||j.message||j.error_description,code:j.error_code||j.code,status:r.status});
  return j;
 }
-function supaSesFrom(j){const now=Date.now();return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:now+(((+j.expires_in||3600)-60)*1000),uid:(j.user&&j.user.id)||''}}
+function supaSesFrom(j,email){const now=Date.now();return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:now+(((+j.expires_in||3600)-60)*1000),uid:(j.user&&j.user.id)||'',email:email||((j.user&&j.user.email)||'')}}
+async function supaSignUp(email,pass){const j=await supaAuthCall('signup',{email,password:pass});
+ if(!j.access_token)throw new Error('اتعمل الحساب، بس Supabase بيطلب تأكيد الإيميل الأول. افتح رسالة التأكيد وبعدين سجّل الدخول.');
+ const ses=supaSesFrom(j,email);supaSesSet(ses);SUPA.tok=ses.access_token;return ses}
+async function supaSignIn(email,pass){const j=await supaAuthCall('token?grant_type=password',{email,password:pass});
+ const ses=supaSesFrom(j,email);supaSesSet(ses);SUPA.tok=ses.access_token;return ses}
 async function supaSession(force){
  const m=supaMeta();if(!m.url||!m.key)throw new Error('املأ الرابط والمفتاح الأول.');
  let ses=supaSesGet();
  if(ses&&ses.access_token&&Date.now()<ses.expires_at&&!force){SUPA.tok=ses.access_token;return ses}
  if(ses&&ses.refresh_token){
-  try{const j=await supaAuthCall('token?grant_type=refresh_token',{refresh_token:ses.refresh_token});ses=supaSesFrom(j);supaSesSet(ses);SUPA.tok=ses.access_token;return ses}
-  catch(e){if(/مجهول|Anonymous/.test(e.message||''))throw e}
+  try{const j=await supaAuthCall('token?grant_type=refresh_token',{refresh_token:ses.refresh_token});const n=supaSesFrom(j,ses.email);if(!n.uid)n.uid=ses.uid;supaSesSet(n);SUPA.tok=n.access_token;return n}
+  catch(e){supaSesSet(null);throw new Error('انتهت جلسة Supabase. سجّل الدخول تاني من الإعدادات.')}
  }
- const j=await supaAuthCall('signup',{});ses=supaSesFrom(j);
- if(!ses.access_token)throw new Error('Supabase مداش جلسة. اتأكد إن Anonymous sign-ins مفعّل في المشروع.');
- supaSesSet(ses);SUPA.tok=ses.access_token;return ses;
+ throw new Error('مش مسجل دخول على Supabase. من الإعدادات ← مزامنة Supabase اكتب الإيميل وكلمة السر ودوس "دخول".');
 }
-async function supaSignOutLocal(){supaSesSet(null);SUPA.tok=null}
+async function supaSignOutLocal(){const ses=supaSesGet();
+ if(ses&&ses.access_token){try{await fetch(supaMeta().url.replace(/\/+$/,'')+'/auth/v1/logout',{method:'POST',headers:{apikey:supaMeta().key,Authorization:'Bearer '+ses.access_token}})}catch(e){}}
+ supaSesSet(null);SUPA.tok=null}
+
 
 function supaHdr(x){const m=supaMeta();return Object.assign({apikey:m.key,Authorization:'Bearer '+(SUPA.tok||m.key)},x||{})}
-async function supaFetch(path,opt){opt=opt||{};await supaSession();let r;try{r=await fetch(supaRest(path),Object.assign({},opt,{headers:supaHdr(opt.headers)}))}catch(e){throw new Error('مفيش اتصال بـSupabase. ممكن الشبكة حاجباه أو مفيش نت.')}
+async function supaFetch(path,opt,noSes){opt=opt||{};if(!noSes)await supaSession();let r;try{r=await fetch(supaRest(path),Object.assign({},opt,{headers:supaHdr(opt.headers)}))}catch(e){throw new Error('مفيش اتصال بـSupabase. ممكن الشبكة حاجباه أو مفيش نت.')}
  if(r.status===401||r.status===403)throw new Error('Supabase رفض المفتاح (401/403). تأكد إنك نسخت anon public key صح.')
  if(r.status===404)throw new Error('الجداول مش موجودة (404). الصق كود الإعداد من الدليل في SQL Editor الأول.')
  if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error('Supabase '+r.status+': '+t)}return r}
@@ -3056,7 +3065,7 @@ async function supaPull(auto){const m=supaMeta();try{const row=await supaHead();
  if(m.dirty&&auto){SUPA.conflict=true;supaMsg('فيه نسخة أحدث على Supabase وعندك تعديلات هنا. دوس "مزامنة Supabase" تختار.',true);return false}
  SUPA.busy=true;try{await supaApplyRow(row)}finally{SUPA.busy=false}return true}catch(e){supaMsg(e.message||String(e),true);return false}}
 /* ---- push (mirrors synPush conflict logic, source = Supabase) ---- */
-async function supaPush(auto){if(SUPA.busy||!supaOn()||!DK)return;if(auto&&!supaMeta().dirty)return;const snap0=JSON.stringify(S);SUPA.busy=true;supaMsg('بيرفع على Supabase...');
+async function supaPush(auto){if(SUPA.busy||!supaOn()||!DK)return;if(auto&&!supaMeta().dirty)return;await flush();const snap0=JSON.stringify(S);SUPA.busy=true;supaMsg('بيرفع على Supabase...');
  try{const row=await supaHead();const m=supaMeta();
   if(row&&row.rev!==m.base&&m.dirty){if(auto){supaMsg('فيه تعديلات على جهاز تاني (Supabase). دوس "مزامنة Supabase" وانت تختار.',true);SUPA.conflict=true;return}
    const keepLocal=confirm('فيه تعديلات على جهاز تاني (Supabase) وعندك تعديلات هنا كمان.\n\nOK = ارفع اللي عندي (يمسح تعديلات الجهاز التاني)\nCancel = تنزيل نسخة Supabase بدالها');
@@ -3765,14 +3774,41 @@ if(!ALLTABS.some(t=>t[0]==='po')){const i=ALLTABS.findIndex(t=>t[0]==='fin');ALL
 const _navOrderPO=navOrder;navOrder=function(){const o=_navOrderPO();if(!o.includes('po')){const i=o.indexOf('fin');o.splice(i<0?o.length:i+1,0,'po')}return o};
 async function supaTest(){const say=t=>{SUPA.msg=t;SUPA.err=false;const e=document.getElementById('supast');if(e){e.textContent=t;e.style.color='#2e7d32'}};const t0=Date.now();
  try{say('بيتصل...');const m=supaMeta();if(!m.url||!m.key)throw new Error('املأ الرابط والمفتاح الأول.');
-  const ses=await supaSession();if(!ses||!ses.access_token)throw new Error('مفيش جلسة على Supabase.');
+  const ses=await supaSession();
   await supaHead();
-  await supaFetch('oma_kv',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id:'probe',rev:0,payload:{probe:Date.now()}})});
-  const r=await supaFetch('oma_kv?id=eq.probe&select=rev');const j=await r.json();if(!j||!j[0])throw new Error('الكتابة تمت بس القراءة رجعت فاضي.');
-  await supaFetch('oma_kv?id=eq.probe',{method:'DELETE'});
+  let second=null,note2='';
+  const mail=(ses.email||'').trim();
+  if(mail){
+   const pw=await askTxt('اختبار الجهاز التاني: اكتب كلمة سر حساب Supabase تاني (مش بتتخزن ولا بتتحفظ).\n\nالإيميل: '+mail,null);
+   if(pw){try{second=await supaSignIn(mail,pw)}catch(e){throw new Error('مقدرتش أفتح جلسة تانية بنفس الحساب: '+e.message)}}
+  }
+  const probe='probe-'+Math.random().toString(36).slice(2,8);
+  try{
+   await supaFetch('oma_kv',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id:probe,rev:0,payload:{probe:Date.now()}})});
+   const r=await supaFetch('oma_kv?id=eq.'+probe+'&select=rev');const j1=await r.json();if(!j1||!j1[0])throw new Error('الكتابة تمت بس القراءة رجعت فاضي.');
+   if(second){
+    const keep=SUPA.tok;SUPA.tok=second.access_token;
+    try{const r2=await supaFetch('oma_kv?id=eq.'+probe+'&select=rev',null,true);const j2=await r2.json();
+     if(!j2||!j2[0])throw new Error('الجلسة التانية مش شايفة اللي اتكتب. الصلاحيات مش مربوطة بالحساب صح.');
+     note2=' — وجلسة تانية بنفس الحساب شافت نفس الصف ✓'}
+    finally{SUPA.tok=keep}
+   }else note2=' — اختبرت جلسة واحدة بس (مفيش كلمة سر للجلسة التانية)';
+  }finally{try{await supaFetch('oma_kv?id=eq.'+probe,{method:'DELETE'})}catch(e){}}
   let rt='polling';
   try{await Promise.race([supaLoadLib(),new Promise((_,rej)=>setTimeout(rej,6000))]);rt='realtime جاهز'}catch(e){rt='المكتبة مش واصلة → هيزامن كل 20 ثانية (لسه أسرع من Drive)'}
-  say('تمام ✓ الجلسة شغالة والقراءة والكتابة شغالة ('+((Date.now()-t0)/1000).toFixed(1)+' ثانية) — '+rt)}catch(err){SUPA.msg=err.message||String(err);SUPA.err=true;const e=document.getElementById('supast');if(e){e.textContent=SUPA.msg;e.style.color='#c62828'}}}
+  say('تمام ✓ القراءة والكتابة شغالة ('+((Date.now()-t0)/1000).toFixed(1)+' ثانية)'+note2+' — '+rt)
+ }catch(err){SUPA.msg=err.message||String(err);SUPA.err=true;const e=document.getElementById('supast');if(e){e.textContent=SUPA.msg;e.style.color='#c62828'}}}
+async function supaUiAuth(kind){const say=t=>{const e=document.getElementById('supast');if(e){e.textContent=t;e.style.color='#c62828'}};
+ const mail=(document.getElementById('su_mail')||{}).value||'';const pass=(document.getElementById('su_pass')||{}).value||'';
+ if(!mail.trim()||!pass){return say('اكتب الإيميل وكلمة السر.')}
+ if(!supaMeta().url||!supaMeta().key){return say('املأ Project URL و anon key الأول.')}
+ try{say(kind==='up'?'بيعمل الحساب...':'بيدخل...');
+  if(kind==='up')await supaSignUp(mail.trim(),pass);else await supaSignIn(mail.trim(),pass);
+  supaSetMeta({on:true,dirty:false});
+  try{if(S&&typeof save==='function'){S.supa={url:supaMeta().url,key:supaMeta().key};save()}}catch(e){}
+  supaSubscribe();await supaPull(true);render()
+ }catch(e){say(e.message||String(e))}}
+async function supaUiOut(){try{await supaSignOutLocal()}catch(e){}try{if(SUPA.chan&&SUPA.sb)SUPA.sb.removeChannel(SUPA.chan)}catch(e){}SUPA.chan=null;SUPA.rt=false;SUPA.sb=null;supaSetMeta({on:false});render()}
 /* ---- new device (lock screen) ---- */
 async function supaNewDevice(){const lk=t=>{const e=document.getElementById('supalk');if(e)e.textContent=t};try{let m=supaMeta();
  if(!m.url||!m.key){const u=await askTxt('الصق Project URL بتاع Supabase:');if(!u)return;const k=await askTxt('الصق anon public key:');if(!k)return;supaSetMeta({url:u.trim(),key:k.trim(),on:true});m=supaMeta()}
@@ -3780,20 +3816,32 @@ async function supaNewDevice(){const lk=t=>{const e=document.getElementById('sup
  lk('بيدور على نسخة...');const row=await supaHead();if(!row)return lk('مفيش نسخة على Supabase لسه.');
  await supaApplyRow(row);lk('اتنزّلت ✓ سجّل دخول بكلمة سر البرنامج.')}catch(e){lk(e.message||String(e))}}
 /* ---- settings card ---- */
-function supaCard(){const m=supaMeta();return `<div class="card"><h2>مزامنة Supabase (لحظية بين الأجهزة والإشعارات)</h2>
-<div class="note">نفس فكرة درايف: <b>نسخة مشفّرة بس</b> بتطلع، بتتفك بكلمة سر البرنامج. Supabase (أو أي حد معاه المفتاح) مش يقدر يقرا البيانات. المفتاح المطلوب هو <b>anon public</b> بس — متبعتش أبداً service-role لحد. خطوات الإعداد في الدليل.</div>
+function supaCard(){const m=supaMeta();const ses=supaSesGet();const mail=ses&&ses.email?ses.email:'';
+ let state;
+ if(!m.url||!m.key)state='<b style="color:#c62828">محتاج Project URL و anon key</b>';
+ else if(!ses||!ses.access_token)state='<b style="color:#c62828">مش داخل على Supabase</b> — اكتب الإيميل وكلمة السر ودوس "دخول"';
+ else if(SUPA.busy)state='<b style="color:#1f4e79">بيزامن الآن...</b> — داخل كـ '+esc(mail||'حساب');
+ else state='<b style="color:#2e7d32">داخل كـ '+esc(mail||'حساب')+'</b>'+(SUPA.rt?' — لحظي ⚡':' — سحب كل 20 ثانية');
+ return `<div class="card"><h2>مزامنة Supabase (لحظية بين الأجهزة)</h2>
+<div class="note">حساب واحد بإيميل وكلمة سر، تستخدمه على الموقع وعلى تطبيق الديسكتوب وعلى الموبايل، فبتشوف نفس الطلبات في التلاتة. اللي بيطلع على Supabase <b>نسخة مشفّرة بس</b>، بتتفك بكلمة سر البرنامج؛ Supabase نفسها مش بتقدر تقرا المحتوى. المفتاح المطلوب هو <b>anon public</b> بس — متبعتش أبداً service-role لحد.</div>
 <div class="row"><label>Project URL<input style="width:280px;direction:ltr" placeholder="https://abcdefgh.supabase.co" value="${esc(m.url)}" onchange="supaSetCfg(this.value,supaMeta().key,supaMeta().on)"></label>
 <label>anon public key<input type="password" style="width:280px;direction:ltr" value="${esc(m.key)}" onchange="supaSetCfg(supaMeta().url,this.value,supaMeta().on)"></label></div>
+<div class="row"><label>إيميل الحساب<input id="su_mail" style="width:240px;direction:ltr" autocomplete="username" value="${esc(mail)}"></label>
+<label>كلمة السر<input id="su_pass" type="password" style="width:200px;direction:ltr" autocomplete="current-password"></label>
+<button class="b g" onclick="supaUiAuth('in')">دخول</button>
+<button class="b o" onclick="supaUiAuth('up')">إنشاء حساب</button>
+<button class="b o" onclick="supaUiOut()">خروج</button></div>
+<p class="muted" style="margin:2px 0">الحالة: ${state}</p>
 <div class="row"><label>طريقة المزامنة<select onchange="supaSetMode(this.value)">
 <option value="both"${m.mode==='both'?' selected':''}>Supabase + درايف احتياطي (مقترح)</option>
 <option value="supa"${m.mode==='supa'?' selected':''}>Supabase بس</option>
 <option value="drive"${m.mode==='drive'?' selected':''}>درايف بس</option></select></label>
-<button class="b" onclick="supaSetCfg(supaMeta().url,supaMeta().key,true);supaSync()">${m.on?'مزامنة Supabase الآن':'تفعيل ومزامنة'}</button>
+<button class="b" onclick="supaSync()">${m.on?'مزامنة Supabase الآن':'تفعيل ومزامنة'}</button>
 <button class="b o" onclick="supaTest()">اختبار الاتصال</button>
 <button class="b o" onclick="supaPull(false)">نزّل</button>
 <button class="b o" onclick="supaPush(false)">ارفع</button></div>
 <p id="supast" class="muted">${esc(SUPA.msg||'')}</p>
-<p class="muted">آخر مزامنة Supabase: ${m.last?new Date(m.last).toLocaleString('ar-EG'):'لسه'} ${m.dirty?'| فيه تعديلات متترفعتش':''} ${SUPA.rt?'| لحظي ⚡':'| سحب كل 20 ثانية'}. الإشعارات بتوصل فوراً للأجهزة المفتوحة لما Supabase شغال.</p></div>`}
+<p class="muted">آخر مزامنة Supabase: ${m.last?new Date(m.last).toLocaleString('ar-EG'):'لسه'} ${m.dirty?'| فيه تعديلات متترفعتش':''} ${SUPA.rt?'| لحظي ⚡':'| سحب كل 20 ثانية'}.</p></div>`}
 /* ---- wiring ---- */
 const _supaSyncDirty=syncDirty;syncDirty=function(){_supaSyncDirty();if(supaOn()){supaDirty();if(supaMeta().mode==='supa')clearTimeout(SYN.timer)}};
 const _supaSynCard=synCard;synCard=function(){return _supaSynCard()+supaCard()};
