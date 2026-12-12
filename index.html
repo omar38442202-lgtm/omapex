@@ -400,7 +400,7 @@ function pvHtml(){const r=R();const h=(PRIV.hd||'');const ft=(PRIV.ft||'');
 const xe=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 async function buildDocx(r){const z=await JSZip.loadAsync(DOCX_B64,{base64:true});
  const rep=s=>s.replace(/@@SUBJECT@@/g,xe(r.subject)).replace(/@@CLIENT@@/g,xe(r.client)).replace(/@@CLIENT2@@/g,r.clientShort?'“'+xe(r.clientShort)+'”':'').replace(/@@DATE@@/g,xe(r.date)).replace(/@@INQ@@/g,xe(r.no)).replace(/@@PRICES@@/g,xe(T('prices'))).replace(/@@VALIDITY@@/g,xe(T('validity'))).replace(/@@PAYMENT@@/g,xe(T('payment'))).replace(/@@DELIVERY@@/g,xe(T('delivery'))).replace(/@@SIGNER@@/g,xe(T('signer')));
- const rows=techItems(r).map(i=>TPL.rowTpl.replace('@@NO@@',xe(i.no)).replace('@@QTY@@',xe(i.qty)).replace('@@DESC@@',()=>(i.lines.length?i.lines:['']).map(l=>TPL.linePara.replace('@@LINE@@',()=>xe(l))).join('')).replace(/\$/g,'$')).join('');
+ const rows=techItems(r).map((i,k)=>noGuard(TPL.rowTpl.replace('@@NO@@',xe(i.no)).replace('@@QTY@@',xe(i.qty)).replace('@@DESC@@',()=>(i.lines.length?i.lines:['']).map(l=>TPL.linePara.replace('@@LINE@@',()=>xe(l))).join('')).replace(/\$/g,'$'),i.no||k+1)).join('');
  const xml=TPL.head+rep(TPL.pre)+TPL.tblHead+rows+TPL.tblTail+rep(TPL.post);
  z.file('word/document.xml',xml);return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
 async function issueTech(){const r=R();const miss=[];if(!r.no)miss.push('رقم الاستفسار');if(!r.client)miss.push('العميل');if(!r.items.length)miss.push('البنود');if(miss.length&&!confirm('ناقص: '+miss.join('، ')+'. تكمل؟'))return;
@@ -1452,6 +1452,17 @@ async function loadDocZip(pid,kind){const d=PRDOCS&&PRDOCS[pid]&&PRDOCS[pid][kin
 const fillTok=(xml,m)=>xml.replace(/@@(\w+)@@/g,(a,k)=>m[k]!=null?xe(m[k]):'');
 function paraSplit(xml){return xml.split(/(<w:p[ >][\s\S]*?<\/w:p>)/)}
 function setParaXml(p,text){const rp=(p.match(/<w:r[ >][\s\S]*?<w:rPr>([\s\S]*?)<\/w:rPr>/)||p.match(/<w:pPr>[\s\S]*?<w:rPr>([\s\S]*?)<\/w:rPr>/)||[0,''])[1];let s=p.replace(/<w:r[ >][\s\S]*?<\/w:r>/g,'').replace(/<w:proofErr[^>]*\/>/g,'');return s.replace('</w:p>','<w:r><w:rPr>'+rp+'</w:rPr><w:t xml:space="preserve">'+xe(text)+'</w:t></w:r></w:p>')}
+/* رقم البند لازم يطلع في عمود Item دايمًا: القالب اللي فيه توكن @@NO@@ بيتستبدل عادي،
+   والقالب اللي مفيهوش توكن بنحط الرقم في أول خانة في صف البند لو كانت فاضية. */
+function noGuard(xml,num){try{const v=xe(String(num));
+ if(xml.indexOf('@@NO@@')>=0)return xml;
+ const m=xml.match(/<w:tc[ >][\s\S]*?<\/w:tc>/);if(!m)return xml;
+ const ft=ptxt(m[0]);
+ if(/@@[A-Z]+@@/.test(ft))return xml;
+ if(ft.trim())return xml;
+ const ps=m[0].match(/<w:p[ >][\s\S]*?<\/w:p>/g)||[];if(!ps.length)return xml;
+ const np=ps[0].replace('</w:p>','<w:r><w:t xml:space="preserve">'+v+'</w:t></w:r></w:p>');
+ return xml.replace(m[0],m[0].replace(ps[0],np))}catch(e){return xml}}
 const ptxt=p=>(p.match(/<w:t[^>]*>[^<]*<\/w:t>/g)||[]).map(x=>x.replace(/<[^>]+>/g,'')).join('').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
 const isFieldP=p=>/fldChar|fldSimple|instrText/.test(p);
 async function imgToFormat(file,path){const ext=(path.match(/\.(\w+)$/)||[])[1].toLowerCase();const type=/jpe?g/.test(ext)?'image/jpeg':'image/png';const d=await decodeImg(file);const c=document.createElement('canvas');c.width=d.w;c.height=d.h;const x=c.getContext('2d');if(type==='image/jpeg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(d.src,0,0);const b=await new Promise(r=>c.toBlob(r,type,0.92));return new Uint8Array(await b.arrayBuffer())}
@@ -1466,7 +1477,7 @@ async function applyOv(z,pid,kind){const o=(S.prof[pid]||{});
 async function buildTech(r){const pid=rpid(r);const tpl=PRDOCS[pid].tech.tpl;const z=await loadDocZip(pid,'tech');
  const m={SUBJECT:r.subject,CLIENT:r.client,CLIENT2:r.clientShort?'“'+r.clientShort+'”':'',DATE:(String(r.tdate||'').trim()||todayStr()),INQ:r.no,FROMNAME:(rLang(r)==='ar'&&pfield(pid,'companyAr'))||pfield(pid,'fromName')||pfield(pid,'nameEn'),SIGNER:(rLang(r)==='ar'&&pfield(pid,'signAr'))||pfield(pid,'signerEn'),TITLE:(rLang(r)==='ar'&&pfield(pid,'titleAr'))||pfield(pid,'titleEn')};
  PDEF[pid].terms.forEach(t=>{m[t[3]]=T(t[0])});
- const rows=techItems(r).map(i=>tpl.rowTpl.replace('@@NO@@',()=>xe(i.no)).replace('@@QTY@@',()=>xe(i.qty)).replace('@@DESC@@',()=>(i.lines.length?i.lines:['']).map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join(''))).join('');
+ const rows=techItems(r).map((i,k)=>noGuard(tpl.rowTpl.replace('@@NO@@',()=>xe(i.no)).replace('@@QTY@@',()=>xe(i.qty)).replace('@@DESC@@',()=>(i.lines.length?i.lines:['']).map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join('')),i.no||k+1)).join('');
  const xml=tpl.head+stripTrailEmptyP(fillTok(tpl.pre,m))+ISOPB+tpl.tblHead+rows+tpl.tblTail+stripTrailEmptyP(fillTok(tpl.post,m));z.file('word/document.xml',arPost(r,xml));await applyOv(z,pid,'tech');
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
 /* آخر المستند/آخر المقدمة فيه فقرات فاضية كتير: في Word بتعمل صفحة فاضية. بنشيلها قبل ما نحط فاصل الصفحة. */
@@ -1567,7 +1578,7 @@ function finTotals(r){const {res}=analyse(r);const x=res.find(y=>y.q.id===r.finS
 async function buildFin(r){const pid=rpid(r);const tpl=addFinCols(PRDOCS[pid].tech.tpl);const z=await loadDocZip(pid,'tech');const F=finTotals(r);
  const m={SUBJECT:r.subject,CLIENT:r.client,CLIENT2:r.clientShort?'“'+r.clientShort+'”':'',DATE:r.date||todayStr(),INQ:r.no,FROMNAME:(rLang(r)==='ar'&&pfield(pid,'companyAr'))||pfield(pid,'fromName')||pfield(pid,'nameEn'),SIGNER:(rLang(r)==='ar'&&pfield(pid,'signAr'))||pfield(pid,'signerEn'),TITLE:(rLang(r)==='ar'&&pfield(pid,'titleAr'))||pfield(pid,'titleEn')};
  PDEF[pid].terms.forEach(t=>{m[t[3]]=T(t[0])});const cur=r.finCur||S.baseCur;
- const rows=techItems(r).map((i,k)=>tpl.rowTpl.replace('@@NO@@',()=>xe(i.no)).replace('@@QTY@@',()=>xe(i.qty)).replace('@@UP@@',()=>xe(f2(F.rows[k].up))).replace('@@TT@@',()=>xe(f2(F.rows[k].tt))).replace('@@DESC@@',()=>(i.lines.length?i.lines:['']).map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join(''))).join('');
+ const rows=techItems(r).map((i,k)=>noGuard(tpl.rowTpl.replace('@@NO@@',()=>xe(i.no)).replace('@@QTY@@',()=>xe(i.qty)).replace('@@UP@@',()=>xe(f2(F.rows[k].up))).replace('@@TT@@',()=>xe(f2(F.rows[k].tt))).replace('@@DESC@@',()=>(i.lines.length?i.lines:['']).map(l=>tpl.linePara.replace('@@LINE@@',()=>xe(l))).join('')),i.no||k+1)).join('');
  const totL=['Total: '+f2(F.tot)+' '+cur];
  if(F.vatMode==='add'){totL.push('VAT '+F.vatPc+'%: '+f2(F.vatAmt)+' '+cur);totL.push('Grand Total including VAT: '+f2(F.grand)+' '+cur)}
  altLines(r,F,cur,rLang(r)==='ar').forEach(l=>totL.push(l));totL.push(vatStatement(r));{const _sl=shipLine(r,rLang(r)==='ar');if(_sl)totL.push(_sl)}
@@ -2245,7 +2256,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121550';
+const BUILD_ID='202612121600';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -2670,7 +2681,7 @@ async function buildComb(r){const pid=rpid(r);const c=(S.prof[pid]||{}).comb;if(
  let hasVat=0;Object.keys(c.defs).forEach(k=>{if(/^T\d+$/.test(k)&&/ضريبة/.test(c.defs[k])){m[k]=vatStatementAr(r);hasVat=1}});
  let hasShip=0;Object.keys(c.defs).forEach(k=>{if(/^T\d+$/.test(k)&&/شحن|incoterm/i.test(c.defs[k])){m[k]=shipLine(r,true);hasShip=1}});
  const rows=r.items.map((it,k)=>{const up=F.rows[k]?F.rows[k].up:NaN,tt=F.rows[k]?F.rows[k].tt:NaN;
-  return c.tpl.rowTpl.replace('@@NO@@',()=>xe(it.no)).replace('@@QTY@@',()=>xe(it.qty)).replace('@@UNIT@@',()=>xe(it.unit||'')).replace('@@UP@@',()=>xe(f2(up))).replace('@@TT@@',()=>xe(f2(tt))).replace('@@NOTES@@','').replace('@@DESC@@',()=>String(it.tdesc!=null?it.tdesc:it.desc).split(/\r?\n/).filter(x=>x.trim()).map(l=>c.tpl.linePara.replace('@@LINE@@',()=>xe(l))).join(''))}).join('');
+  return noGuard(c.tpl.rowTpl.replace('@@NO@@',()=>xe(it.no)).replace('@@QTY@@',()=>xe(it.qty)).replace('@@UNIT@@',()=>xe(it.unit||'')).replace('@@UP@@',()=>xe(f2(up))).replace('@@TT@@',()=>xe(f2(tt))).replace('@@NOTES@@','').replace('@@DESC@@',()=>String(it.tdesc!=null?it.tdesc:it.desc).split(/\r?\n/).filter(x=>x.trim()).map(l=>c.tpl.linePara.replace('@@LINE@@',()=>xe(l))).join('')),it.no||k+1)}).join('');
  const vlines=[];
  if(F.vatMode==='add'){vlines.push('الإجمالي: '+f2(F.tot)+' '+cur);vlines.push('ضريبة القيمة المضافة '+F.vatPc+' %: '+f2(F.vatAmt)+' '+cur);vlines.push('الإجمالي شامل الضريبة: '+f2(F.grand)+' '+cur)}
  altLines(r,F,cur,true).forEach(l=>vlines.push(l));if(!hasVat)vlines.push(vatStatementAr(r));
@@ -2803,9 +2814,9 @@ async function buildUtpl(r,kind,u){const pid=rpid(r);
  let hasVat=0;Object.keys(u.defs).forEach(k=>{if(/^T\d+$/.test(k)&&/ضريبة|VAT/i.test(u.defs[k])){m[k]=ar?vatStatementAr(r):vatStatementEn(r);hasVat=1}});
  let hasShip=0;Object.keys(u.defs).forEach(k=>{if(/^T\d+$/.test(k)&&/شحن|incoterm|shipping/i.test(u.defs[k])){m[k]=shipLine(r,ar);hasShip=1}});
  const rows=r.items.map((it,k)=>{const up=F.rows[k]?F.rows[k].up:NaN,tt=F.rows[k]?F.rows[k].tt:NaN;
-  return u.tpl.rowTpl.replace('@@NO@@',()=>xe(it.no)).replace('@@QTY@@',()=>xe(it.qty)).replace('@@UNIT@@',()=>xe(it.unit||''))
+  return noGuard(u.tpl.rowTpl.replace('@@NO@@',()=>xe(it.no)).replace('@@QTY@@',()=>xe(it.qty)).replace('@@UNIT@@',()=>xe(it.unit||''))
    .replace('@@UP@@',()=>xe(kind==='tech'?'':f2(up))).replace('@@TT@@',()=>xe(kind==='tech'?'':f2(tt))).replace('@@NOTES@@','')
-   .replace('@@DESC@@',()=>String(it.tdesc!=null?it.tdesc:it.desc).split(/\r?\n/).filter(x=>x.trim()).map(l=>u.tpl.linePara.replace('@@LINE@@',()=>xe(l))).join(''))}).join('');
+   .replace('@@DESC@@',()=>String(it.tdesc!=null?it.tdesc:it.desc).split(/\r?\n/).filter(x=>x.trim()).map(l=>u.tpl.linePara.replace('@@LINE@@',()=>xe(l))).join('')),it.no||k+1)}).join('');
  const vlines=[];
  if(kind!=='tech'){vlines.push((ar?'الإجمالي: ':'Total: ')+f2(F.tot)+' '+cur);
   if(F.vatMode==='add'){vlines.push((ar?'ضريبة القيمة المضافة '+F.vatPc+' %: ':'VAT '+F.vatPc+'%: ')+f2(F.vatAmt)+' '+cur);vlines.push((ar?'الإجمالي شامل الضريبة: ':'Grand Total including VAT: ')+f2(F.grand)+' '+cur)}
@@ -3071,15 +3082,33 @@ async function isoIframe(){const f=document.createElement('iframe');f.setAttribu
  document.body.appendChild(f);const idoc=f.contentDocument;
  idoc.open();idoc.write('<!doctype html><html><head><meta charset="utf-8"><style>'+ISOCSS+'</style></head><body></body></html>');idoc.close();
  return {f,idoc}}
-async function isoFlow(blob){const {f,idoc}=await isoIframe();
+async function isoFlow(blob,opts){const {f,idoc}=await isoIframe();
  const target=idoc.createElement('div');idoc.body.appendChild(target);
  await docx.renderAsync(blob,target,idoc.head,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:false,renderHeaders:true,renderFooters:true,useBase64URL:true});
- {const st=idoc.createElement('style');st.setAttribute('data-iso','1');st.textContent=ISOCSS;idoc.head.appendChild(st)}
+ {const st=idoc.createElement('style');st.setAttribute('data-iso','1');st.textContent=ISOCSS+((opts&&opts.tight)?'\n.isocont p,.docx p{margin:0!important;line-height:1.22!important}.docx td,.docx th{padding:1px 3px!important}':'');idoc.head.appendChild(st)}
  await isoWait(400);
+ /* صور docx-preview بتيجي أحيانًا بـMIME مش صورة (application/octet-stream) وChrome بيرفض يرسمها:
+    بنصلّح الـMIME من أول بايتات الصورة نفسها قبل أي انتظار */
+ {[...idoc.querySelectorAll('img')].forEach(im=>{try{
+   const src=im.getAttribute('src')||'';
+   const m=/^data:([^;,]*)(;base64)?,/.exec(src);
+   if(!m||/^image\//i.test(m[1]))return;
+   const b64=src.slice(m[0].length);const bin=atob(b64);const n=bin.length;
+   const b0=bin.charCodeAt(0),b1=bin.charCodeAt(1);
+   let mime='';
+   if(b0===0xFF&&b1===0xD8)mime='image/jpeg';
+   else if(b0===0x89&&b1===0x50)mime='image/png';
+   else if(b0===0x47&&b1===0x49)mime='image/gif';
+   else if(b0===0x42&&b1===0x4D)mime='image/bmp';
+   if(mime)im.setAttribute('src','data:'+mime+';base64,'+b64);
+  }catch(e){}})}
  await Promise.all([...idoc.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=r;im.onerror=r})));
  await isoWait(250);
  const sec=idoc.querySelector('section.docx');if(!sec)throw new Error('مقدرتش أقرا المستند');
  const anch=await isoAnchors(blob);
+ {const art0=sec.querySelector('article')||sec;
+  [...art0.querySelectorAll('p')].forEach(e=>{try{const t=(e.textContent||'').replace(/\s+/g,' ').trim();
+   if(/^(\d+\s*\/\s*\d+\s*\|\s*Page|Page\s*\|\s*\d+\s*\/\s*\d+|Page\s+\d+\s+of\s+\d+)$/i.test(t)&&!e.querySelector('img'))e.remove()}catch(x){}})}
  const hdrEl=sec.querySelector('header');let hdrParas=[];
  if(hdrEl){
   [...hdrEl.querySelectorAll('img')].forEach(im=>{try{const r=im.getBoundingClientRect();
@@ -3111,7 +3140,13 @@ async function isoFlow(blob){const {f,idoc}=await isoIframe();
   im.style.cssText='display:block;position:relative;left:0;top:0;width:'+W2+'px;height:'+H2+'px;max-width:none';
   if(par&&par.tagName==='DIV'&&(box.width<2||box.height<2)){par.style.cssText='display:block;position:relative;text-indent:0;width:'+W2+'px;height:'+H2+'px;left:0;top:0;margin:6px auto'}
  }catch(e){}});
- try{isoFixSign(_art)}catch(e){}
+ try{isoFixSign(_art,opts)}catch(e){}
+ /* صور بلوك التوقيع بتتولد بعد انتظار الصور الأول: نستنى تحميلها وفك تشفيرها قبل الترقيم/الطباعة */
+ try{const imgs=[...idoc.querySelectorAll('img')];
+  await Promise.all(imgs.map(im=>{
+   if(im.decode)return im.decode().catch(()=>{});
+   return im.complete?0:new Promise(r=>{im.onload=r;im.onerror=r})}));
+  await isoWait(120)}catch(e){}
  {const A=(anch.list||[]).filter(x=>x.dataUrl&&x.w>0&&x.h>0);
   if(A.length){const big=A.reduce((m,x)=>(x.w*x.h>(m.w*m.h)?x:m),A[0]);
    try{const wi=new Image();wi.src=big.dataUrl;
@@ -3124,10 +3159,11 @@ async function isoFlow(blob){const {f,idoc}=await isoIframe();
     cx.drawImage(wi,0,0,w,h);
     big.wmUrl=cv.toDataURL('image/png');big.wmW=w;big.wmH=h;
    }catch(e){}}}
- return {f,idoc,W,H,padT:parseFloat(cs.paddingTop)||0,padB:parseFloat(cs.paddingBottom)||0,padL:parseFloat(cs.paddingLeft)||0,padR:parseFloat(cs.paddingRight)||0,
+ const _tg=!!(opts&&opts.tight);
+ return {f,idoc,W,H,padT:(parseFloat(cs.paddingTop)||0)*(_tg?0.62:1),padB:(parseFloat(cs.paddingBottom)||0)*(_tg?0.5:1),padL:parseFloat(cs.paddingLeft)||0,padR:parseFloat(cs.paddingRight)||0,
   hdr:sec.querySelector('header'),ftr:sec.querySelector('footer'),art:sec.querySelector('article')||sec,sec,anchors:anch.list,hdrParas}}
 /* بلوك التوقيع والختم: النص والصور على اليمين، والختم والتوقيع جنب بعض بمسافة واضحة، ومفيش تراكب */
-function isoFixSign(art){
+function isoFixSign(art,opts){
  try{
   const blocks=[...art.children];
   const norm=e=>(e.textContent||'').replace(/\s+/g,' ').trim();
@@ -3144,30 +3180,37 @@ function isoFixSign(art){
   const doc=art.ownerDocument;
   const wrap=doc.createElement('div');
   wrap.className='iso-sign';
-  wrap.style.cssText='text-align:right;width:100%;margin:12px 0 0;page-break-inside:avoid;break-inside:avoid';
+  wrap.style.cssText='text-align:right;width:100%;margin:4px 0 0;page-break-inside:avoid;break-inside:avoid';
   const box=doc.createElement('div');
   box.style.cssText='display:inline-block;text-align:right;max-width:100%';
   for(let i=ti;i<end;i++){
    const b=blocks[i];const t=norm(b);if(!t)continue;
    const p=b.cloneNode(true);
-   p.style.textAlign='right';p.style.margin='0 0 2px 0';p.style.padding='0';
+   p.style.textAlign='right';p.style.margin='0 0 1px 0';p.style.padding='0';p.style.lineHeight='1.05';p.style.fontSize='12pt';
    box.appendChild(p);
   }
+  {const t=norm(imgsP);if(t){const p=doc.createElement('p');p.textContent=t;p.style.textAlign='right';p.style.margin='0 0 2px 0';p.style.lineHeight='1.15';box.appendChild(p)}}
   const row=doc.createElement('div');
-  row.style.cssText='display:flex;justify-content:flex-end;align-items:flex-end;gap:22px;margin-top:12px';
+  row.style.cssText='display:flex;justify-content:flex-end;align-items:flex-end;gap:14px;margin-top:6px';
   [...imgsP.querySelectorAll('img')].forEach(im=>{
    const r=im.getBoundingClientRect();
-   const w=r.width||im.naturalWidth||0,h=r.height||im.naturalHeight||0;
+   let w=im.naturalWidth||r.width||0,h=im.naturalHeight||r.height||0;
    if(!w||!h)return;
-   const maxH=92;const k=h>maxH?maxH/h:1;
+   const maxH=(opts&&opts.tight)?62:92;const k=h>maxH?maxH/h:1;
    const holder=doc.createElement('div');
-   holder.style.cssText='display:block;width:'+Math.round(w*k)+'px;height:'+Math.round(h*k)+'px;flex:0 0 auto';
-   const c=im.cloneNode(true);
+   const SW=Math.round(w*k),SH=Math.round(h*k);
+   holder.style.cssText='display:block;width:'+SW+'px;height:'+SH+'px;flex:0 0 auto';
+   const c=im.cloneNode(true);c.setAttribute('data-sw',SW);c.setAttribute('data-sh',SH);
    c.style.cssText='display:block;width:100%;height:100%;max-width:none;position:static;float:none';
    holder.appendChild(c);row.appendChild(holder);
   });
   if(row.children.length)box.appendChild(row);
+  if(art.lastElementChild===wrap){art.removeChild(wrap)}
   wrap.appendChild(box);
+  {let prev=blocks[ti]?blocks[ti].previousElementSibling:null,n=0;
+   while(prev&&n<8){const nx=prev.previousElementSibling;
+    if(prev.tagName==='P'&&!(prev.textContent||'').trim()&&!prev.querySelector('img')){art.removeChild(prev)}else break;
+    prev=nx;n++}}
   art.insertBefore(wrap,blocks[ti]);
   for(let i=ti;i<=end;i++){const b=blocks[i];if(b&&b.parentNode===art)art.removeChild(b)}
   return true;
@@ -3200,7 +3243,7 @@ function isoProbe(pages,W,H,FTRD,styles){
  return {worst,gaps};
 }
 
-async function isoPaginate(fl){const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=fl;
+async function isoPaginate(fl){window.__isoFL=fl;const {idoc,W,H,padT,padB,padL,padR,hdr,ftr,art}=fl;
  const FTRD=48; /* مسافة الفوتر من تحت الصفحة (زي w:footer في القالب) */
  const low=c=>{let m=0;if(!c)return 0;const t0=c.getBoundingClientRect().top;
   const els=c.querySelectorAll('*');for(let i=0;i<els.length;i++){const e=els[i];
@@ -3416,12 +3459,12 @@ async function docToPdfBlob(blob,prog){if(!window.PDFLib)throw new Error('مكت
 }
 /* PDF بنص حقيقي: نجهّز الصفحات المرقّمة في مستند الصفحة نفسها ونطبعها (Chrome «Save as PDF» أو طباعة أندرويد)
    بدل ما كل صفحة تتحول صورة. كده الخطوط بتتضمّن والنص بيتحدد ويتنسخ ويتشاف. */
-async function isoPrintPrepare(blob){
- const fl=await isoFlow(blob);let pages=[],W=794,H=1123;
+async function isoPrintPrepare(blob,opts){
+ const fl=await isoFlow(blob,opts);let pages=[],W=794,H=1123;
  try{const r=await isoPaginate(fl);pages=r.pages;W=r.W;H=r.H}catch(e){try{fl.f.remove()}catch(x){};throw e}
  /* الووترمارك المطبوع: نفس صورة القالب، في نص الصفحة، ورا المحتوى، ومش فوق بلوك التوقيع */
  try{const FW=0.807,FH=0.541,FX=0.105,FY=0.155;
-  let k=1,bandC=null;
+  let k=Math.min(1,(W*0.62)/(bw0*FW)),bandC=null;
   const sv0=(p0=>{const s2=[...p0.querySelectorAll('svg')].find(x=>x.querySelector('image'));return s2})(pages[0]);
   const bw0=sv0?(parseFloat(sv0.style.width)||579):579, bh0=sv0?(parseFloat(sv0.style.height)||885):885;
   const signPg=pages.find(pp=>pp.querySelector('.iso-sign'));
@@ -3440,6 +3483,19 @@ async function isoPrintPrepare(blob){
    const left=Math.round((W-sw)/2);
    sv.style.cssText='position:absolute;left:'+left+'px;top:'+Math.round(top)+'px;margin:0;width:'+sw+'px;height:'+sh+'px;z-index:-1;pointer-events:none'});
  }catch(e){}
+ /* صور بلوك التوقيع: نرجّع المقاسات المقصودة بعد أي تصغير من حرس الترقيم */
+ try{pages.forEach(p3=>{[...p3.querySelectorAll('.iso-sign')].forEach(sg=>{sg.style.transform='none';sg.style.height='';sg.style.overflow='visible';
+   [...sg.children].forEach(ch=>{if(/height/.test(ch.getAttribute('style')||'')){ch.style.height='';ch.style.overflow='visible'}})})})}catch(e){}
+ try{pages.forEach(p3=>{[...p3.querySelectorAll('.iso-sign img[data-sw]')].forEach(im=>{
+   const W2=parseInt(im.getAttribute('data-sw'),10),H2=parseInt(im.getAttribute('data-sh'),10);
+   if(!W2||!H2)return;const hd=im.parentElement;
+   if(hd){hd.style.width=W2+'px';hd.style.height=H2+'px';hd.style.overflow='visible'}
+   im.style.width='100%';im.style.height='100%';im.style.maxWidth='none';im.style.maxHeight='none';
+   im.setAttribute('width',W2);im.setAttribute('height',H2)})})}catch(e){}
+ /* صفحات فاضية في الآخر (هيدر/فوتر بس) بتتشال */
+ try{for(let i=pages.length-1;i>0;i--){const p2=pages[i];const c=p2.querySelector('.isocont');
+   const has=c?[...c.children].some(e=>((e.textContent||'').trim().length>0)||e.querySelector('img,table,svg')):false;
+   if(!has){p2.remove();pages.pop()}else break}}catch(e){}
  const styles=isoStyles(fl);
  let root=document.getElementById('printroot');
  if(!root){root=document.createElement('div');root.id='printroot';document.body.appendChild(root)}
@@ -3447,7 +3503,7 @@ async function isoPrintPrepare(blob){
  let sr=root.shadowRoot||root.attachShadow({mode:'open'});
  sr.innerHTML='';
  const st=document.createElement('style');
- st.textContent=':host{all:initial;direction:ltr!important;text-align:left!important;display:block}\n'+styles+'\n.isopage{margin:0!important;box-shadow:none!important;page-break-after:always;break-after:page}\n.isopage:last-child{page-break-after:auto;break-after:auto}\n';
+ st.textContent=':host{all:initial;direction:ltr!important;text-align:left!important;display:block}\n'+styles+'\n.isopage{margin:0!important;box-shadow:none!important;page-break-after:always;break-after:page}\n.isopage:last-child{page-break-after:auto;break-after:auto}\n'+((opts&&opts.tight)?'.isocont p{margin:0!important;line-height:1.25!important}.isocont td,.isocont th{padding:1px 3px!important}':'')+'\n';
  sr.appendChild(st);
  pages.forEach(p=>sr.appendChild(document.adoptNode(p.cloneNode(true))));
  let ps=document.getElementById('printpagecss');
@@ -3456,9 +3512,9 @@ async function isoPrintPrepare(blob){
  try{fl.f.remove()}catch(e){}
  return {root,n:pages.length,W,H};
 }
-async function isoPrintDoc(blob,title){
+async function isoPrintDoc(blob,title,tight){
  toast('بيجهز الـPDF...');
- try{await isoPrintPrepare(blob)}catch(e){toast('');return alert(/^مش قادر/.test(e.message||'')?e.message:'تعذر تجهيز الـPDF: '+e.message)}
+ try{await isoPrintPrepare(blob,{tight:!!tight})}catch(e){toast('');return alert(/^مش قادر/.test(e.message||'')?e.message:'تعذر تجهيز الـPDF: '+e.message)}
  const old=document.title;document.title=title;document.body.classList.add('printing');toast('');
  const done=()=>{document.body.classList.remove('printing');document.title=old;const r=document.getElementById('printroot');if(r)r.innerHTML='';window.removeEventListener('afterprint',done)};
  window.addEventListener('afterprint',done);
@@ -3554,12 +3610,36 @@ async function poBuild(o){const zb=await poTemplateBlob();const z=await JSZip.lo
  const sections=[['Prices:',o.pricesTxt&&o.pricesTxt.trim()?poLines(o.pricesTxt):[poPricesAuto(o)]],['Payment:',poLines(o.payment)],['Delivery:',poLines(o.delivery)],['Supplier obligations:',poLines(o.obligations)],['Warranty:',poLines(o.warranty)],['Notes:',poLines(o.notes)]];
  const anchor=ch2[sig];seg.forEach(e=>body.removeChild(e));
  const live=sections.filter(x=>x[1].length);
+ const poKN=e=>{const pPr=poKids(e,'pPr')[0]||e.insertBefore(doc.createElementNS(WNS,'w:pPr'),e.firstChild);
+  if(!poKids(pPr,'keepNext').length)pPr.insertBefore(doc.createElementNS(WNS,'w:keepNext'),pPr.firstChild)};
  live.forEach(([h,ls],si)=>{const proto=(h==='Payment:'&&buP)?buP:bP;
-  body.insertBefore(poCloneP(doc,hP,h),anchor);for(const l of ls)body.insertBefore(poCloneP(doc,proto,l),anchor);
-  if(si<live.length-1)body.insertBefore(poCloneP(doc,bP,''),anchor)})
+  const hNode=poCloneP(doc,hP,h);poKN(hNode);body.insertBefore(hNode,anchor);
+  ls.forEach((l,k)=>{const b=poCloneP(doc,proto,l);if(k<ls.length-1)poKN(b);body.insertBefore(b,anchor)})})
  /* signature */
  if(o.signTitle&&o.signTitle.trim()){for(const e of [...body.childNodes].filter(x=>x.nodeType===1&&x.localName==='p')){if(/General\s*Manager|Manager|Director/i.test(poPt(e))&&!poHas(e,'drawing')){const ts=[...e.getElementsByTagNameNS(WNS,'t')];const full=ts.map(t=>t.textContent).join('');const m=full.match(/^(\s*)/);ts.forEach((t,i)=>{t.textContent=i===0?(m[1]+o.signTitle.trim()):'';t.setAttribute('xml:space','preserve')});break}}}
  if(o.signName&&o.signName.trim()){const dp=[...body.childNodes].find(x=>x.nodeType===1&&x.localName==='p'&&poHas(x,'drawing')&&poPt(x).trim());if(dp){const ts=[...dp.getElementsByTagNameNS(WNS,'t')].filter(t=>t.textContent.trim());if(ts.length){ts[0].textContent=o.signName.trim()+' ';ts.slice(1).forEach(t=>t.textContent='')}}}
+ /* بلوك التوقيع ما ينزلش لوحده على صفحة: نشيل الفراغات اللي قبله وبعده ونمسكه بالشروط */
+ try{
+  const seq=()=>[...body.childNodes].filter(x=>x.nodeType===1);
+  const sigTxt=e=>e.localName==='p'&&/General\s*Manager/i.test(poPt(e));
+  let kids=seq();let gi=kids.findIndex(sigTxt);
+  if(gi>0){
+   for(let i=gi-1;i>=0&&i>=gi-3;i--){const e=kids[i];
+    if(e.localName==='p'&&!poPt(e).trim()&&!poHas(e,'drawing')&&!poHas(e,'pict')&&!poHas(e,'br'))body.removeChild(e);else break}
+   kids=seq();gi=kids.findIndex(sigTxt);
+   let di=-1;for(let i=gi;i<kids.length;i++){if(kids[i].localName==='p'&&(poHas(kids[i],'drawing')||poHas(kids[i],'pict'))){di=i;break}}
+   if(di>0){for(let i=kids.length-1;i>di;i--){const e=kids[i];
+     if(e.localName==='p'&&!poPt(e).trim()&&!poHas(e,'drawing')&&!poHas(e,'pict')&&!poKids(e,'pPr').some(x=>poKids(x,'sectPr').length))body.removeChild(e)}}
+   const zero=e=>{if(!e||e.localName!=='p')return;const pPr=poKids(e,'pPr')[0];if(!pPr)return;
+     let sp=poKids(pPr,'spacing')[0];if(!sp){sp=doc.createElementNS(WNS,'w:spacing');pPr.appendChild(sp)}
+     sp.setAttributeNS(WNS,'w:before','0');sp.setAttributeNS(WNS,'w:after','0')};
+   kids=seq();gi=kids.findIndex(sigTxt);
+   for(let i=Math.max(0,gi-1);i<Math.min(kids.length,gi+3);i++)zero(kids[i]);
+   const kn=e=>{if(!e||e.localName!=='p')return;const pPr=poKids(e,'pPr')[0]||e.insertBefore(doc.createElementNS(WNS,'w:pPr'),e.firstChild);
+     if(!poKids(pPr,'keepNext').length){const k=doc.createElementNS(WNS,'w:keepNext');pPr.insertBefore(k,pPr.firstChild)}};
+   const lastTerms=kids[Math.max(0,gi-1)];kn(lastTerms);kn(kids[gi]);
+  }
+ }catch(e){}
  z.file('word/document.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+new XMLSerializer().serializeToString(doc.documentElement));
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
 /* ---- UI actions ---- */
@@ -3569,7 +3649,7 @@ function poCheck(o){const m=[];if(!o.supplier.trim())m.push('المورد');if(!
  if(m.length){alert('ناقص أو غلط: '+m.join('، '));return false}
  const dup=S.po.list.find(x=>x.id!==o.id&&x.poNo.trim()&&x.poNo.trim()===o.poNo.trim());if(dup&&!confirm('الرقم '+o.poNo+' مستخدم قبل كده في أمر توريد للمورد '+(dup.supplier||'')+'. تكمل برضه؟'))return false;return true}
 async function poWord(){const o=poCur();if(!o||!poCheck(o))return;try{dl(await poBuild(o),poName(o)+'.docx')}catch(e){alert('تعذر: '+e.message)}}
-async function poPdf(){const o=poCur();if(!o||!poCheck(o))return;try{await printDoc(await poBuild(o),poName(o))}catch(e){alert('تعذر: '+e.message)}}
+async function poPdf(){const o=poCur();if(!o||!poCheck(o))return;try{await isoPrintDoc(await poBuild(o),poName(o),true)}catch(e){alert('تعذر: '+e.message)}}
 async function poPreview(){const o=poCur();const e=document.getElementById('popv');if(!o||!e)return;e.innerHTML='<div class="muted">بيجهز...</div>';try{const b=await poBuild(o);const box=document.createElement('div');await renderDoc(b,box);e.innerHTML='';e.appendChild(box)}catch(err){e.innerHTML='<div class="note">'+esc(err.message)+'</div>'}}
 async function poTplUpload(inp){const f=inp.files[0];inp.value='';if(!f)return;try{const z=await JSZip.loadAsync(f);const x=z.file('word/document.xml');if(!x)throw new Error('ده مش ملف Word (docx).');const doc=new DOMParser().parseFromString(await x.async('string'),'application/xml');const A=poAnalyse(doc);if(A.miss.length)throw new Error('الملف ده مش على شكل أمر التوريد المعتاد. ناقص: '+A.miss.join('، '));
   await putFile(PO_KEY,f);localStorage.setItem('rfq_po_tpl_name',f.name);alert('اتحفظ قالب أمر التوريد ✓ ('+f.name+'). بيتخزن على الجهاز ده بس ومش بيتزامن ولا بيدخل النسخ الاحتياطية (فيه الهيدر والختم). على أي جهاز تاني ارفعه تاني.');render()}catch(e){alert('تعذر: '+e.message)}}
