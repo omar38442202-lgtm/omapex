@@ -1333,11 +1333,38 @@ function askTxt(msg,def){return new Promise(res=>{
  setTimeout(()=>{try{ta.focus();ta.select()}catch(e){}},30);
 })}
 /* --- encrypted backups --- */
-async function exportBackup(enc){await flush();const data=JSON.stringify({S,ai:null});if(!enc){if(!confirm('النسخة دي من غير تشفير وفيها أرقام بطاقات (لو خزنتها) وبيانات العملاء. متأكد؟'))return;dl(new Blob([JSON.stringify(S)],{type:'application/json'}),'om_apex_backup_plain.json');return}
- const p=await askTxt('اكتب كلمة سر للنسخة الاحتياطية (هتحتاجها وقت الاستيراد):');if(!p||p.length<6)return alert('كلمة السر 6 حروف على الأقل');const salt=crypto.getRandomValues(new Uint8Array(16));const k=await kdf(p,salt,KITER);const o=await aesEnc(k,te.encode(JSON.stringify(S)));
- dl(new Blob([JSON.stringify({rfqbak:2,salt:B64.enc(salt),iter:KITER,...o})],{type:'application/json'}),'om_apex_backup_encrypted.json')}
-async function impBk(i){const f=i.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(j.rfqbak===2){const p=await askTxt('كلمة سر النسخة الاحتياطية:');if(!p)return;const k=await kdf(p,B64.dec(j.salt),j.iter);try{j=JSON.parse(td.decode(await aesDec(k,j)))}catch(e){throw new Error('كلمة السر غلط أو الملف تالف')}}
- if(!j.rfqs)throw new Error('ملف غير صالح');if(!confirm('الاستيراد هيستبدل البيانات الحالية. تكمل؟'))return;S=j;ensureS();save();render()}catch(e){alert(e.message||'ملف غير صالح')}i.value=''}
+function bkAcctMeta(){const db=usersDb();if(!db||!db.users||!db.users.length)return null;const u=(ME&&db.users.find(x=>x.name===ME.name))||db.users[0];return {name:u.name,role:u.role}}
+async function exportBackup(enc){await flush();
+ if(!enc){if(!confirm('النسخة دي من غير تشفير وفيها أرقام بطاقات (لو خزنتها) وبيانات العملاء. متأكد؟'))return;
+  dl(new Blob([JSON.stringify({rfqbak:3,plain:1,acct:bkAcctMeta(),S})],{type:'application/json'}),'om_apex_backup_plain.json');return}
+ const p=await askTxt('اكتب كلمة سر للنسخة الاحتياطية (هتحتاجها وقت الاستيراد):');if(!p||p.length<6)return alert('كلمة السر 6 حروف على الأقل');
+ const salt=crypto.getRandomValues(new Uint8Array(16));const k=await kdf(p,salt,KITER);
+ const body={rfqbak:3,S,acct:bkAcctMeta(),users:usersDb(),enc:localStorage.getItem(EK)};
+ const o=await aesEnc(k,te.encode(JSON.stringify(body)));
+ dl(new Blob([JSON.stringify({rfqbak:3,salt:B64.enc(salt),iter:KITER,...o})],{type:'application/json'}),'om_apex_backup_encrypted.json')}
+async function impBk(i){const f=i.files[0];if(!f)return;try{
+ let j=JSON.parse(await f.text());
+ if(j&&(j.rfqbak===2||j.rfqbak===3)&&j.salt&&j.ct){const p=await askTxt('كلمة سر النسخة الاحتياطية:');if(!p)return;
+  const k=await kdf(p,B64.dec(j.salt),j.iter);let d;
+  try{d=JSON.parse(td.decode(await aesDec(k,j)))}catch(e){throw new Error('كلمة السر غلط أو الملف تالف')}
+  j=d}
+ const S2=(j&&j.rfqbak===3&&j.S)?j.S:(j&&j.rfqs?j:null);
+ if(!S2||!S2.rfqs)throw new Error('ملف غير صالح');
+ const acct=(j&&j.acct&&j.acct.name)?j.acct:null;
+ if(j&&j.users&&j.users.users&&j.users.users.length){
+  if(!j.enc)throw new Error('النسخة فيها حساب من غير البيانات المشفّرة، مش هينفع أرجّعها.');
+  const db0=usersDb();const here=(db0&&db0.users&&db0.users.length)?db0.users.map(x=>x.name).join('، '):'';
+  const there=j.users.users.map(x=>x.name).join('، ');
+  if(!confirm((here?('الجهاز ده فيه حساب بالفعل: '+here+'.\n'):'')+'النسخة فيها الحساب: '+there+'.\nلو كملت، حساب الجهاز هيتستبدل بحساب النسخة، وهتدخل بعدها بكلمة سر الحساب القديم اللي في النسخة.\nتكمل؟'))return;
+  clearTimeout(_sv);DK=null;DKRAW=null;
+  localStorage.setItem(UK,JSON.stringify(j.users));localStorage.setItem(EK,j.enc);
+  alert('اترجّع الحساب والبيانات. البرنامج هيعيد التحميل، وادخل باسم وكلمة سر الحساب القديم.');
+  location.reload();return}
+ if(!confirm('الاستيراد هيستبدل البيانات الحالية. تكمل؟'))return;
+ if(acct){const db1=usersDb();const has=db1&&db1.users&&db1.users.some(x=>String(x.name).toLowerCase()===String(acct.name).toLowerCase());
+  if(!has){const p=await askTxt('النسخة فيها حساب باسم "'+acct.name+'". اكتب كلمة سر للحساب ده على الجهاز ده (6 حروف على الأقل)، أو سيبها فاضية وتعمل مستخدم من الإعدادات بعدين:');
+   if(p&&p.length>=6){try{await secAddUser(acct.name,p,acct.role||'admin')}catch(e){alert('الحساب مااتعملش: '+e.message)}}}}
+ S=S2;ensureS();save();render()}catch(e){alert(e.message||'ملف غير صالح')}i.value=''}
 
 /* ================= v5: AI providers with multiple keys + failover ================= */
 const PMODEL={gemini:'gemini-3.6-flash',openai:'gpt-4o-mini',claude:'claude-sonnet-5-5'}; /* gemini-3.6-flash: موديل حديث عليه باقة مجانية (تم التحقق من صفحة أسعار جوجل) */
@@ -2256,7 +2283,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121600';
+const BUILD_ID='202612121615';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
