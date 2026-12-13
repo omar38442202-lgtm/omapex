@@ -3075,7 +3075,7 @@ async function supaPush(auto){if(SUPA.busy||!supaOn()||!DK)return;if(auto&&!supa
   const rev=(row?row.rev:0)+1;const payload={v:1,rev,ts:Date.now(),users:usersDb(),data:localStorage.getItem(EK)};
   await supaPutMain(rev,payload);supaSetMeta({base:rev,dirty:false,last:Date.now()});SYN.snap=snap0;
   supaMsg('اترفع على Supabase ✓ '+new Date().toLocaleTimeString('ar-EG')+(up?' ('+up+' ملف)':''))}catch(e){supaMsg(e.message||String(e),true)}finally{SUPA.busy=false}}
-async function supaSync(){if(!supaOn())return supaMsg('املأ الرابط والمفتاح وفعّل المزامنة الأول.',true);const m=supaMeta();try{const row=await supaHead();if(!row)return supaPush(false);if(row.rev>m.base&&!m.dirty)return supaPull(false);return supaPush(false)}catch(e){supaMsg(e.message,true)}}
+async function supaSync(){const m0=supaMeta();if(!m0.url||!m0.key)return supaMsg('املأ Project URL والمفتاح الأول.',true);if(!m0.on)supaSetMeta({on:true});if(!supaOn())return supaMsg('طريقة المزامنة على درايف بس — غيّرها لـ Supabase + درايف.',true);const m=supaMeta();try{const row=await supaHead();if(!row)return supaPush(false);if(row.rev>m.base&&!m.dirty)return supaPull(false);return supaPush(false)}catch(e){supaMsg(e.message,true)}}
 /* ---- realtime (supabase-js via CDN) with 20s polling fallback ---- */
 function supaLoadLib(){if(window.supabase&&window.supabase.createClient)return Promise.resolve();if(SUPA.lib)return SUPA.lib;
  SUPA.lib=new Promise((res,rej)=>{const s=document.createElement('script');s.src=SUPA_LIB;s.onload=res;s.onerror=()=>rej(new Error('no-lib'));document.head.appendChild(s)});return SUPA.lib}
@@ -3088,7 +3088,7 @@ async function supaSubscribe(){if(SUPA.chan||!supaOn())return;try{await supaLoad
   SUPA.chan=SUPA.sb.channel('oma-main').on('postgres_changes',{event:'*',schema:'public',table:'oma_kv',filter:'id=eq.main'},pl=>{try{const r=pl.new&&pl.new.rev;if(r!=null&&r!==supaMeta().base){if(!SUPA.busy)supaPull(true)}}catch(e){}})
    .subscribe(st=>{if(st==='SUBSCRIBED'){SUPA.rt=true;if(SUPA.poll){clearInterval(SUPA.poll);SUPA.poll=null}}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){SUPA.rt=false;supaStartPoll()}})}catch(e){supaStartPoll()}}
 /* ---- adopt URL/key propagated inside the encrypted store ---- */
-function supaAdoptKeys(){try{if(S&&S.supa&&S.supa.url&&S.supa.key){const m=supaMeta();if(!m.url||!m.key){supaSetMeta({url:S.supa.url,key:S.supa.key,on:true});supaSubscribe()}}}catch(e){}}
+function supaAdoptKeys(){try{if(S&&S.supa&&S.supa.url&&S.supa.key){const m=supaMeta();if(!m.url||!m.key)supaSetMeta({url:String(S.supa.url).trim(),key:String(S.supa.key).trim(),on:true});else if(!m.on)supaSetMeta({on:true});if(supaOn())supaSubscribe()}}catch(e){}}
 function supaSetCfg(url,key,on){url=String(url||'').trim();key=String(key||'').trim();const prev=supaMeta();
  if(prev.url!==url||prev.key!==key){supaSignOutLocal();try{if(SUPA.chan&&SUPA.sb)SUPA.sb.removeChannel(SUPA.chan)}catch(e){}SUPA.chan=null;SUPA.rt=false;SUPA.sb=null;supaSetMeta({base:0})}
  supaSetMeta({url,key,on:!!on});
@@ -3837,7 +3837,7 @@ function supaCard(){const m=supaMeta();const ses=supaSesGet();const mail=ses&&se
 <option value="both"${m.mode==='both'?' selected':''}>Supabase + درايف احتياطي (مقترح)</option>
 <option value="supa"${m.mode==='supa'?' selected':''}>Supabase بس</option>
 <option value="drive"${m.mode==='drive'?' selected':''}>درايف بس</option></select></label>
-<button class="b" onclick="supaSync()">${m.on?'مزامنة Supabase الآن':'تفعيل ومزامنة'}</button>
+<button class="b" onclick="supaSetCfg(supaMeta().url,supaMeta().key,true);supaSync()">${m.on?'مزامنة Supabase الآن':'تفعيل ومزامنة'}</button>
 <button class="b o" onclick="supaTest()">اختبار الاتصال</button>
 <button class="b o" onclick="supaPull(false)">نزّل</button>
 <button class="b o" onclick="supaPush(false)">ارفع</button></div>
