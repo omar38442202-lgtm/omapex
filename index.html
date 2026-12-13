@@ -1312,7 +1312,7 @@ function showForgot(){lockCard(`<h2 style="margin:0 0 6px;color:#1f4e79">است�
 async function doRecover(){try{await secRecover(lu.value,lc.value,lp.value);lerr.style.color='#2e7d32';lerr.textContent='اتغيرت. ادخل بالكلمة الجديدة.';setTimeout(showLogin,1200)}catch(e){lerr.textContent=e.message||String(e)}}
 async function afterUnlock(){let raw=localStorage.getItem(EK);let s=null;if(raw){try{s=await decJson(raw)}catch(e){lockCard('<p>فشل فك تشفير البيانات.</p>');return}}
  S=s&&s.rfqs?s:DEFSTATE();ensureS();try{if(localStorage.getItem('rfq_supa_base_pending')){localStorage.removeItem('rfq_supa_base_pending');mBaseSetFromState()}}catch(e){}const rl=localStorage.getItem(EKL);let l=null;if(rl){try{l=await decJson(rl)}catch(e){}}LLC=migrateLL(l);await migrateIdb();enterApp()}
-async function enterApp(){if(typeof privGate==='function')await privGate();const e=document.getElementById('lock');if(e)e.remove();if(!S.cur&&S.rfqs[0])S.cur=S.rfqs[0].id;document.getElementById('who').textContent='👤 '+ME.name;document.body.classList.add('in');render();chatMount();if(typeof syncInit==='function')syncInit();setTimeout(mountSF,400);save()}
+async function enterApp(){if(typeof privGate==='function')await privGate();const e=document.getElementById('lock');if(e)e.remove();if(!S.cur&&S.rfqs[0])S.cur=S.rfqs[0].id;document.getElementById('who').textContent='👤 '+ME.name;document.body.classList.add('in');render();chatMount();if(typeof syncInit==='function')syncInit();setTimeout(mountSF,400);try{SYN.load=JSON.stringify(S)}catch(e){}save()}
 async function lockNow(){await flush();location.reload()}
 function boot(){if(!window.crypto||!crypto.subtle){document.body.innerHTML='<div style="padding:30px;font-size:18px">المتصفح ده مش بيدعم التشفير (WebCrypto). افتح البرنامج من Chrome أو Firefox حديث.</div>';return}
  const db=usersDb();if(db&&db.users&&db.users.length)showLogin();else if(typeof showFirstRun==='function'&&!localStorage.getItem(LEGACY_S)&&!sessionStorage.getItem('om_first_skip')&&typeof synHosted==='function'&&synHosted())showFirstRun();else showSetup(!!localStorage.getItem(LEGACY_S))}
@@ -1914,7 +1914,11 @@ function synMsg(m,err){SYN.msg=m;SYN.err=!!err;['synst','synbtn'].forEach(id=>{c
 function synBadge(){const b=document.getElementById('synbtn');if(!b)return;const m=synMeta();const on=SYN.tok&&Date.now()<SYN.exp;b.textContent=!m.cid?'☁ مزامنة':(!on?'☁ سجّل دخول':(SYN.busy?'☁ ...':(m.dirty?'☁ في تعديلات':'☁ ✓')));b.title=SYN.msg||'مزامنة جوجل درايف'}
 function syncDirty(){if(SYN.noDirty||!synMeta().cid)return;synSetMeta({dirty:true});synBadge();clearTimeout(SYN.timer);SYN.timer=setTimeout(synAuto,8000)}
 /* only a real change of the state marks it dirty (re-saving the same state on open must not) */
-function syncDirtyState(){let cur;try{cur=JSON.stringify(S)}catch(e){return syncDirty()}if(SYN.snap===undefined||cur===SYN.snap)return;syncDirty()}
+function syncDirtyState(){let cur;try{cur=JSON.stringify(S)}catch(e){return syncDirty()}
+ /* المرجع: آخر نسخة اتزامنت (SYN.snap)، ولو الجهاز لسه ما زامنش خالص نستخدم نسخة التحميل (SYN.load).
+    قبل كده كان بيرجع من غير ما يعلّم dirty لو SYN.snap لسه undefined، فأول تعديل على جهاز جديد ما كانش بيترفع. */
+ const ref=(SYN.snap!==undefined&&SYN.snap!==null)?SYN.snap:SYN.load;
+ if(ref!=null&&cur===ref)return;syncDirty()}
 /* auto-upload: 8s after the last edit; re-signs in silently when the token expired (needs a prior consent + Google session) */
 async function synAuto(){if(SYN.busy||!DK||!synHosted()||!synMeta().cid)return;try{await synEnsure(false)}catch(e){synMsg('الرفع التلقائي واقف: دوس زرار "☁ سجّل دخول" مرة. تعديلاتك محفوظة على الجهاز.',true);return}synPush(true)}
 /* pull on open: silent sign-in, then download if Drive is newer (asks first when local edits exist) */
@@ -2314,7 +2318,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612121651';
+const BUILD_ID='202612131250';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -3068,26 +3072,62 @@ async function supaSignOutLocal(){const ses=supaSesGet();
 
 
 function supaHdr(x){const m=supaMeta();const h={apikey:m.key};if(SUPA.tok)h.Authorization='Bearer '+SUPA.tok;return Object.assign(h,x||{})}
-async function supaFetch(path,opt,noSes){opt=opt||{};if(!noSes)await supaSession();let r;try{r=await fetch(supaRest(path),Object.assign({},opt,{headers:supaHdr(opt.headers)}))}catch(e){throw new Error('مفيش اتصال بـSupabase. ممكن الشبكة حاجباه أو مفيش نت.')}
+async function supaFetch(path,opt,noSes){opt=opt||{};if(!noSes)await supaSession();
+ /* 3 محاولات بـbackoff على 500/502/503/504 أو انقطاع الشبكة. الطلبات هنا آمنة التكرار
+    (قراءة، أو upsert، أو كتابة مشروطة بالـrev) فإعادة المحاولة مش بتعمل تكرار. */
+ let r=null,netErr=null;
+ for(let att=0;att<3;att++){
+  try{r=await fetch(supaRest(path),Object.assign({},opt,{headers:supaHdr(opt.headers)}));netErr=null}
+  catch(e){r=null;netErr=new Error('مفيش اتصال بـSupabase. ممكن الشبكة حاجباه أو مفيش نت.')}
+  if(r&&!(r.status===500||r.status===502||r.status===503||r.status===504))break;
+  if(att<2)await new Promise(z=>setTimeout(z,700*(att+1)*(att+1)));
+ }
+ if(!r)throw netErr||new Error('مفيش اتصال بـSupabase.')
  if(r.status===401||r.status===403){let t='';try{const j=await r.json();t=j.message||j.hint||j.details||''}catch(e){}
   const why=/permission denied/i.test(t)?'الجدول مش متاح للـAPI (ناقص grant) — شغّل سطور الـgrant من ملف الإعداد':
    (/row-level security|policy/i.test(t)?'الصلاحيات (RLS) رفضت الصف — الصف مش ملك الحساب ده':
    (/JWT|token|apikey|api key/i.test(t)?'المفتاح أو الجلسة مش مقبولين — سجّل الدخول تاني أو راجع المفتاح':'مرفوض من Supabase'));
   throw new Error('Supabase رفض ('+r.status+'): '+why+(t?' — '+t:''))}
  if(r.status===404)throw new Error('الجداول مش موجودة (404). الصق كود الإعداد من الدليل في SQL Editor الأول.')
- if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error('Supabase '+r.status+': '+t)}return r}
-async function supaHead(){const r=await supaFetch('oma_kv?id=eq.main&select=rev,ts,payload');const j=await r.json();return j&&j[0]||null}
-async function supaPutMain(rev,payload){await supaFetch('oma_kv',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id:'main',rev,ts:new Date().toISOString(),payload})})}
-async function supaListFiles(){const r=await supaFetch('oma_files?select=id');return (await r.json()).map(x=>x.id)}
+ if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}
+  const to=/statement timeout|canceling statement/i.test(t)?' — السيرفر قطع الطلب لأنه طال. جرّب تاني بعد شوية؛ لو بتتكرر ابعتلي الرسالة دي.':(r.status>=500?' — جرّبت 3 مرات وبرضه فشل.':'');
+  throw new Error('Supabase '+r.status+': '+t+to)}return r}
+async function supaHead(){const r=await supaFetch('oma_kv?id=eq.main&select=rev,ts');const j=await r.json();return j&&j[0]||null}
+async function supaRow(){const r=await supaFetch('oma_kv?id=eq.main&select=rev,ts,payload');const j=await r.json();return j&&j[0]||null}
+/* بصمة قصيرة لمفتاح تشفير الجهاز: بنخزّنها مع الرفعة عشان نرفض نكتب فوق بيانات متشفّرة بمفتاح تاني */
+let _dkfp='';
+async function dkFp(){try{if(_dkfp)return _dkfp;if(!DKRAW)return '';const h=new Uint8Array(await crypto.subtle.digest('SHA-256',DKRAW));_dkfp=B64.enc(h.subarray(0,8));return _dkfp}catch(e){return ''}}
+let SUPA_KEYBAD=false;
+/* المرفقات: أي ملف أكبر من ~700 كيلو نص بنقسّمه شرائح، ونرفع 3 مع بعض */
+const SUPA_CHUNK=700000;
+async function supaPutBig(id,v){const str=JSON.stringify(v);if(str.length<=SUPA_CHUNK){await supaPutFile(id,v);return}
+ const ct=String(v.ct||'');const parts=[];for(let i=0;i<ct.length;i+=SUPA_CHUNK)parts.push(ct.slice(i,i+SUPA_CHUNK));
+ await supaPutFile(id,{enc:1,type:v.type||'',iv:v.iv,chunks:parts.length,clen:ct.length});
+ for(let i=0;i<parts.length;i+=3){const b=[];for(let j=i;j<Math.min(i+3,parts.length);j++)b.push(supaPutFile(id+'#'+j,{d:parts[j]}));await Promise.all(b)}}
+async function supaGetBig(id){const v=await supaGetFile(id);if(!v||!v.chunks)return v;
+ const parts=[];for(let i=0;i<v.chunks;i+=3){const b=[];for(let j=i;j<Math.min(i+3,v.chunks);j++)b.push(supaGetFile(id+'#'+j));const got=await Promise.all(b);got.forEach(x=>parts.push(x&&x.d||''))}
+ return {enc:1,type:v.type||'',iv:v.iv,ct:parts.join('')}}
+async function supaPutMain(rev,payload){
+ /* كتابة مشروطة: بنكتب بس لو الـrev اللي على السيرفر أقل من اللي معانا.
+    كده جهاز لسه ما زامنش (base=0) مستحيل يكتب فوق صف فيه rev أعلى. */
+ const body=JSON.stringify({rev,ts:new Date().toISOString(),payload});
+ const r=await supaFetch('oma_kv?id=eq.main&rev=lt.'+rev,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body});
+ let j=null;try{j=await r.json()}catch(e){}
+ if(Array.isArray(j)&&j.length)return {ok:true,rev};
+ const head=await supaHead();
+ if(!head){await supaFetch('oma_kv',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id:'main',rev,ts:new Date().toISOString(),payload})});return {ok:true,rev,inserted:true}}
+ return {ok:false,serverRev:head.rev}}
+async function supaListFiles(){const r=await supaFetch('oma_files?select=id&limit=1000');return (await r.json()).map(x=>x.id)}
 async function supaGetFile(id){const r=await supaFetch('oma_files?id=eq.'+encodeURIComponent(id)+'&select=payload');const j=await r.json();return j&&j[0]&&j[0].payload}
 async function supaPutFile(id,payload){await supaFetch('oma_files',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id,payload})})}
 /* ---- dirty hook: supa pushes ~1.5s after the last edit ---- */
 function supaDirty(){if(!supaOn())return;supaSetMeta({dirty:true});clearTimeout(SUPA.timer);SUPA.timer=setTimeout(()=>{supaPush(true)},1500)}
 /* ---- pull + apply (mirrors synPullApply, source = Supabase) ---- */
 async function supaApplyRow(row){if(!row||!row.payload)throw new Error('مفيش بيانات على Supabase لسه.');const j=row.payload;
- if(DK){try{await decJson(j.data)}catch(e){throw new Error('مقدرتش أفك تشفير بيانات Supabase بمفتاح الجهاز ده.')}}
+ if(j.key){const lk=await dkFp();if(lk&&j.key!==lk){SUPA_KEYBAD=true;throw new Error('النسخة اللي على السحابة متشفّرة بمفتاح جهاز تاني. على الجهاز ده استخدم "كود الاسترجاع" بدل إنشاء حساب جديد.')}}
+ if(DK){try{await decJson(j.data)}catch(e){SUPA_KEYBAD=true;throw new Error('مقدرتش أفك تشفير بيانات Supabase بمفتاح الجهاز ده — غالباً بيانات من حساب تاني.')}}
  localStorage.setItem(UK,JSON.stringify(j.users));localStorage.setItem(EK,j.data);
- const have=new Set(await idbKeys());for(const id of await supaListFiles()){if(!id.startsWith('f_'))continue;const k=id.slice(2);if(k==='private_po_tpl')continue;if(have.has(k))continue;const v=await supaGetFile(id);if(v)await idbSet(k,v)}
+ const have=new Set(await idbKeys());for(const id of await supaListFiles()){if(!id.startsWith('f_')||id.indexOf('#')>0)continue;const k=id.slice(2);if(k==='private_po_tpl')continue;if(have.has(k))continue;const v=await supaGetBig(id);if(v)await idbSet(k,v)}
  supaSetMeta({base:row.rev,dirty:false,last:Date.now()});
  if(DK){S=await decJson(j.data);ensureS();supaAdoptKeys();render();SYN.snap=JSON.stringify(S);setTimeout(()=>{clearTimeout(SUPA.timer);supaSetMeta({base:row.rev,dirty:false})},800);supaMsg('اتنزّل من Supabase ✓ '+new Date().toLocaleTimeString('ar-EG'))};try{SYN.snap=JSON.stringify(S);mBaseSetFromState();localStorage.setItem('rfq_supa_base_pending','1')}catch(e){}}
 /* ===== v6h: merge instead of "keep mine / keep theirs" =====
@@ -3131,8 +3171,11 @@ function mMergeField(dst,src,key,conf,bEnt){
  for(const f of fields){if(f==='_u')continue;
   const lv=dst?dst[f]:undefined,rv=src?src[f]:undefined;
   if(eq(lv,rv))continue;
+  /* لو الحقل ما كانش موجود في الأساس (مش في بصمة الأساس) بنعتبر قيمته undefined،
+     وإلا الطرف التاني اللي مفيهوش الحقل كان بيتحسب "متغيّر" ويعمل تعارض ويمسح اللي اتضاف. */
   const bh=bEnt?bEnt[f]:undefined;
-  const lCh=mH(JSON.stringify(lv))!==bh, rCh=mH(JSON.stringify(rv))!==bh;
+  const bhx=(bh===undefined)?mH(JSON.stringify(undefined)):bh;
+  const lCh=mH(JSON.stringify(lv))!==bhx, rCh=mH(JSON.stringify(rv))!==bhx;
   let pick;
   if(lCh&&rCh){pick=(lu>=ru)?lv:rv;conf.push({k:key,f,a:lv,b:rv,at:mNow()})}
   else if(lCh)pick=lv; else if(rCh)pick=rv; else pick=(lu>=ru)?lv:rv;
@@ -3219,16 +3262,18 @@ function mConfCard(){const cs=Array.isArray(S.conflicts)?S.conflicts:[];
    <button class="b s o" onclick="mResolve(${i},'b')">خلي اللي عند التاني</button>
    ${(typeof c.a==='string'&&typeof c.b==='string')?`<button class="b s o" onclick="mResolve(${i},'both')">خليهم الاتنين</button>`:''}
    </div></div>`).join('')}</div>`}
-async function supaPull(auto){const m=supaMeta();try{const row=await supaHead();if(!row){if(!auto)supaMsg('مفيش نسخة على Supabase لسه.');return false}
- if(row.rev===m.base)return false;
+async function supaPull(auto){const m=supaMeta();try{const head=await supaHead();if(!head){if(!auto)supaMsg('مفيش نسخة على Supabase لسه.');return false}
+ if(head.rev===m.base)return false;
+ const row=await supaRow();if(!row)return false;
  SUPA.busy=true;try{
   const j=row.payload||{};if(!j.data)throw new Error('الصف على Supabase مفيهوش بيانات.');
+  if(j.key){const lk=await dkFp();if(lk&&j.key!==lk){SUPA_KEYBAD=true;throw new Error('النسخة اللي على السحابة متشفّرة بمفتاح جهاز تاني. على الجهاز ده استخدم "كود الاسترجاع" بدل إنشاء حساب جديد، وبعدها البيانات هتتفتح عادي.')}}
   let remote;try{remote=await decJson(j.data)}catch(e){throw new Error('مقدرتش أفك تشفير بيانات Supabase بمفتاح الجهاز ده (غالباً بيانات من حساب تاني).')}
   const before=JSON.stringify(S);
   const merged=mMergeState(remote,m.last);
   localStorage.setItem(UK,JSON.stringify(j.users||usersDb()));
   S=merged;ensureS();save();render();
-  supaSetMeta({base:row.rev,dirty:JSON.stringify(S)!==before});SYN.snap=JSON.stringify(S);mBaseSetFromState();
+  SUPA_KEYBAD=false;supaSetMeta({base:row.rev,dirty:JSON.stringify(S)!==before});SYN.snap=JSON.stringify(S);mBaseSetFromState();
   const nc=(S.conflicts||[]).length;
   supaMsg('اتدمجت بيانات الجهاز التاني ✓'+(nc?' — فيه '+nc+' تعارض مستني قرارك في الإعدادات':''))
  }finally{SUPA.busy=false}
@@ -3238,12 +3283,21 @@ async function supaPush(auto){if(SUPA.busy||!supaOn()||!DK)return;if(auto&&!supa
  SUPA.busy=true;supaMsg('بيزامن مع Supabase...');
  try{
   mStampLocal();await flush();
-  const row=await supaHead();const m=supaMeta();
-  if(row&&row.rev!==m.base){await supaPull(true);await flush()}
-  const remote=new Set(await supaListFiles());let up=0;for(const k of await idbKeys()){if(k==='private_po_tpl')continue;const n='f_'+k;if(remote.has(n))continue;const v=await idbRaw(k);if(v&&v.enc){await supaPutFile(n,v);up++}}
+  const head=await supaHead();const m=supaMeta();
+  if(head&&head.rev!==m.base){await supaPull(true);await flush();
+   if(SUPA_KEYBAD){supaMsg('النسخة اللي على السحابة متشفّرة بمفتاح جهاز تاني — مفيش حاجة اتكتبت فوقها. استخدم "كود الاسترجاع" على الجهاز ده.',true);return}}
+  const remote=new Set(await supaListFiles());let up=0;const jobs=[];
+  for(const k of await idbKeys()){if(k==='private_po_tpl')continue;const n='f_'+k;if(remote.has(n))continue;const v=await idbRaw(k);if(v&&v.enc)jobs.push([n,v])}
+  for(let i=0;i<jobs.length;i+=3){await Promise.all(jobs.slice(i,i+3).map(j=>supaPutBig(j[0],j[1])));up+=Math.min(3,jobs.length-i)}
   const cur=supaMeta();
-  const rev=(cur.base||0)+1;const payload={v:1,rev,ts:Date.now(),users:usersDb(),data:localStorage.getItem(EK)};
-  await supaPutMain(rev,payload);supaSetMeta({base:rev,dirty:false,last:Date.now()});SYN.snap=JSON.stringify(S);mBaseSetFromState();
+  const rev=(cur.base||0)+1;const payload={v:1,rev,ts:Date.now(),key:await dkFp(),users:usersDb(),data:localStorage.getItem(EK)};
+  const w=await supaPutMain(rev,payload);
+  if(!w.ok){supaSetMeta({dirty:true});
+   const srv=await supaHead();
+   if(srv&&srv.rev>=rev){supaMsg('في نسخة أحدث على السحابة (rev '+srv.rev+') — بنزّلها بدل ما أكتب فوقها.',true);await supaPull(true);
+    if(supaMeta().dirty)setTimeout(()=>{if(!SUPA.busy)supaPush(true)},2500);return}
+   supaMsg('الرفع ما تمّش — جرّب "مزامنة الآن" تاني.',true);return}
+  supaSetMeta({base:rev,dirty:false,last:Date.now()});SYN.snap=JSON.stringify(S);mBaseSetFromState();
   const nc=(S.conflicts||[]).length;
   supaMsg('اترفع على Supabase ✓ '+new Date().toLocaleTimeString('ar-EG')+(up?' ('+up+' ملف)':'')+(nc?' — فيه '+nc+' تعارض مستني قرارك':''))
  }catch(e){supaMsg(e.message||String(e),true)}finally{SUPA.busy=false}}
