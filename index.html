@@ -1255,7 +1255,19 @@ async function secRecover(name,code,pass){const db=usersDb();const u=db.users.fi
 async function encJson(o){return JSON.stringify(await aesEnc(DK,te.encode(JSON.stringify(o))))}
 async function decJson(s){return JSON.parse(td.decode(await aesDec(DK,JSON.parse(s))))}
 let _sv=null,_busy=Promise.resolve();
-function save(){if(!DK)return;const e=document.getElementById('saved');if(e)e.textContent='بيحفظ...';clearTimeout(_sv);_sv=setTimeout(flush,150)}
+let _ls=null;
+function mStampOnSave(){try{
+ if(!_ls){_ls=JSON.stringify(S);return}
+ const a=mCollect(JSON.parse(_ls)),b=mCollect(S),now=mNow();
+ S._del=Array.isArray(S._del)?S._del:[];
+ for(const k in b){const cur=b[k],old=a[k];
+  if(!old){if(!cur._u)cur._u=now;continue}
+  if(mBare(cur)!==mBare(old))cur._u=now}
+ for(const k in a){if(b[k])continue;const old=a[k];const p=k.split(':');const kind=p[0];const parent=p.length===3?p[1]:'';
+  if(!S._del.some(d=>d.k===kind&&d.id===old.id))S._del.push({k:kind,id:old.id,p:parent,_u:now})}
+ _ls=JSON.stringify(S)
+}catch(e){}}
+function save(){if(!DK)return;try{mStampOnSave()}catch(e){}const e=document.getElementById('saved');if(e)e.textContent='بيحفظ...';clearTimeout(_sv);_sv=setTimeout(flush,150)}
 function flush(){clearTimeout(_sv);if(!DK)return _busy;_busy=_busy.then(async()=>{try{localStorage.setItem(EK,await encJson(S));if(typeof syncDirtyState==='function')syncDirtyState();if(LLC)localStorage.setItem(EKL,await encJson(LLC));const e=document.getElementById('saved');if(e)e.textContent='اتحفظ (مشفّر) ✓'}catch(err){const e=document.getElementById('saved');if(e)e.textContent='تعذر الحفظ - اعمل نسخة احتياطية'}});return _busy}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});window.addEventListener('pagehide',()=>flush());
 /* attachments: encrypted in IndexedDB */
@@ -1296,7 +1308,7 @@ function showForgot(){lockCard(`<h2 style="margin:0 0 6px;color:#1f4e79">است�
 <div id="lerr" style="color:#c62828;min-height:20px"></div><button class="b g" style="width:100%;padding:10px" onclick="doRecover()">تغيير كلمة السر</button><p style="text-align:center"><a href="#" onclick="showLogin();return false">رجوع</a></p>`)}
 async function doRecover(){try{await secRecover(lu.value,lc.value,lp.value);lerr.style.color='#2e7d32';lerr.textContent='اتغيرت. ادخل بالكلمة الجديدة.';setTimeout(showLogin,1200)}catch(e){lerr.textContent=e.message||String(e)}}
 async function afterUnlock(){let raw=localStorage.getItem(EK);let s=null;if(raw){try{s=await decJson(raw)}catch(e){lockCard('<p>فشل فك تشفير البيانات.</p>');return}}
- S=s&&s.rfqs?s:DEFSTATE();ensureS();const rl=localStorage.getItem(EKL);let l=null;if(rl){try{l=await decJson(rl)}catch(e){}}LLC=migrateLL(l);await migrateIdb();enterApp()}
+ S=s&&s.rfqs?s:DEFSTATE();ensureS();try{if(localStorage.getItem('rfq_supa_base_pending')){localStorage.removeItem('rfq_supa_base_pending');mBaseSetFromState()}}catch(e){}const rl=localStorage.getItem(EKL);let l=null;if(rl){try{l=await decJson(rl)}catch(e){}}LLC=migrateLL(l);await migrateIdb();enterApp()}
 async function enterApp(){if(typeof privGate==='function')await privGate();const e=document.getElementById('lock');if(e)e.remove();if(!S.cur&&S.rfqs[0])S.cur=S.rfqs[0].id;document.getElementById('who').textContent='👤 '+ME.name;document.body.classList.add('in');render();chatMount();if(typeof syncInit==='function')syncInit();setTimeout(mountSF,400);save()}
 async function lockNow(){await flush();location.reload()}
 function boot(){if(!window.crypto||!crypto.subtle){document.body.innerHTML='<div style="padding:30px;font-size:18px">المتصفح ده مش بيدعم التشفير (WebCrypto). افتح البرنامج من Chrome أو Firefox حديث.</div>';return}
@@ -1749,7 +1761,7 @@ ${r.items.map(it=>{const v=x.per[it.id];const c=(x.q.p[it.id]||{}).comp;const no
 function tSet(){return `<div class="card"><h2>أسعار الصرف (1 وحدة من العملة = كام ${S.baseCur})</h2><div class="note">اكتب السعر الحالي بنفسك. البرنامج مش بيجيب أسعار صرف لوحده.</div><div class="row"><label>عملة الأساس<input style="width:80px" value="${S.baseCur}" onchange="S.baseCur=this.value.toUpperCase();S.fx[S.baseCur]=1;save();render()"></label>
 ${CURS().filter(c=>c!==S.baseCur).map(c=>`<label>${c}<input style="width:90px" value="${esc(S.fx[c])}" oninput="S.fx['${c}']=this.value;save()"></label>`).join('')}
 <label>عملة جديدة<input style="width:90px" placeholder="مثال JPY" onchange="if(this.value){S.fx[this.value.toUpperCase()]='';save();render()}"></label></div></div>
-${synCard()}${themeCard()}${aiSet()}${usersCard()}<div class="card"><h2>نسخة احتياطية</h2><div class="row"><button class="b" onclick="exportBackup(true)">تصدير نسخة احتياطية مشفّرة</button><label>استيراد<input type="file" accept=".json" onchange="impBk(this)"></label></div><p class="muted">النسخة المشفّرة بتتفتح بكلمة سر المستخدم اللي صدّرها. مفاتيح الـAPI مش بتتحط في النسخة. اعمل نسخة بشكل دوري: لو نسيت كلمة السر وماعندكش كود الاسترجاع ولا نسخة، البيانات بتضيع.</p></div>`}
+${mConfCard()}${synCard()}${themeCard()}${aiSet()}${usersCard()}<div class="card"><h2>نسخة احتياطية</h2><div class="row"><button class="b" onclick="exportBackup(true)">تصدير نسخة احتياطية مشفّرة</button><label>استيراد<input type="file" accept=".json" onchange="impBk(this)"></label></div><p class="muted">النسخة المشفّرة بتتفتح بكلمة سر المستخدم اللي صدّرها. مفاتيح الـAPI مش بتتحط في النسخة. اعمل نسخة بشكل دوري: لو نسيت كلمة السر وماعندكش كود الاسترجاع ولا نسخة، البيانات بتضيع.</p></div>`}
 /* ---- themes ---- */
 const BGS=[['plain','سادة'],['blue','أزرق هادي'],['warm','دافي'],['green','أخضر'],['grad','تدرّج'],['grid','شبكة']];
 function themeApply(){const t=(S&&S.theme)||THEME0();document.body.className=document.body.className.replace(/\b(dark|bg-\w+)\b/g,'').trim()+' '+(t.mode==='dark'?'dark ':'')+'bg-'+(t.bg||'plain');}
@@ -3063,22 +3075,149 @@ async function supaApplyRow(row){if(!row||!row.payload)throw new Error('مفيش
  localStorage.setItem(UK,JSON.stringify(j.users));localStorage.setItem(EK,j.data);
  const have=new Set(await idbKeys());for(const id of await supaListFiles()){if(!id.startsWith('f_'))continue;const k=id.slice(2);if(k==='private_po_tpl')continue;if(have.has(k))continue;const v=await supaGetFile(id);if(v)await idbSet(k,v)}
  supaSetMeta({base:row.rev,dirty:false,last:Date.now()});
- if(DK){S=await decJson(j.data);ensureS();supaAdoptKeys();render();SYN.snap=JSON.stringify(S);setTimeout(()=>{clearTimeout(SUPA.timer);supaSetMeta({base:row.rev,dirty:false})},800);supaMsg('اتنزّل من Supabase ✓ '+new Date().toLocaleTimeString('ar-EG'))}}
+ if(DK){S=await decJson(j.data);ensureS();supaAdoptKeys();render();SYN.snap=JSON.stringify(S);setTimeout(()=>{clearTimeout(SUPA.timer);supaSetMeta({base:row.rev,dirty:false})},800);supaMsg('اتنزّل من Supabase ✓ '+new Date().toLocaleTimeString('ar-EG'))};try{SYN.snap=JSON.stringify(S);mBaseSetFromState();localStorage.setItem('rfq_supa_base_pending','1')}catch(e){}}
+/* ===== v6h: merge instead of "keep mine / keep theirs" =====
+   كل كيان (طلب/بند/عرض) ليه _u = وقت آخر تعديل، والمحذوف بيتسجل في S._del كـtombstone.
+   السحب بيدمج بدل ما يستبدل: الأحدث لكل حقل، والاتحاد في المصفوفات،
+   وأي حقل اتعدل من الجهتين بعد آخر مزامنة بيتسجل في S.conflicts ومش بيتمسح. */
+function mNow(){return Date.now()}
+function mClone(o){try{return JSON.parse(JSON.stringify(o))}catch(e){return o}}
+function mCollect(st){const out={};
+ (st&&st.rfqs||[]).forEach(r=>{out['rfq:'+r.id]=r;
+  (r.items||[]).forEach(it=>{out['item:'+r.id+':'+it.id]=it});
+  (r.quotes||[]).forEach(q=>{out['quote:'+r.id+':'+q.id]=q})});
+ return out}
+function mBare(o){const c=mClone(o)||{};delete c._u;return JSON.stringify(c)}
+function mStampLocal(){
+ let snap=null;try{snap=SYN.snap?JSON.parse(SYN.snap):null}catch(e){}
+ if(!snap)return;
+ const a=mCollect(snap),b=mCollect(S),now=mNow();
+ S._del=Array.isArray(S._del)?S._del:[];
+ for(const k in b){const cur=b[k],old=a[k];
+  if(!old){if(!cur._u)cur._u=now;continue}
+  if(cur._u&&cur._u>(old._u||0))continue;
+  if(mBare(cur)!==mBare(old))cur._u=now}
+ for(const k in a){if(b[k])continue;const old=a[k];const p=k.split(':');const kind=p[0];const parent=p.length===3?p[1]:'';
+  if(!S._del.some(d=>d.k===kind&&d.id===old.id))S._del.push({k:kind,id:old.id,p:parent,_u:now})}
+}
+const M_BASE='rfq_supa_base_v1';
+function mH(x){let h=2166136261;const s=String(x);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+function mBase(){try{return JSON.parse(localStorage.getItem(M_BASE)||'{}')}catch(e){return {}}}
+function mBaseSetFromState(){try{const o={};const c=mCollect(S);
+ for(const k in c){const e=c[k]||{};const h={};for(const f in e){if(f==='_u')continue;h[f]=mH(JSON.stringify(e[f]))}o[k]=h}
+ localStorage.setItem(M_BASE,JSON.stringify(o))}catch(e){}}
+function mMergeField(dst,src,key,conf,bEnt){
+ const fields=new Set([...Object.keys(dst||{}),...Object.keys(src||{})]);
+ const lu=(dst&&dst._u)||0,ru=(src&&src._u)||0;
+ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ for(const f of fields){if(f==='_u')continue;
+  const lv=dst?dst[f]:undefined,rv=src?src[f]:undefined;
+  if(eq(lv,rv))continue;
+  const bh=bEnt?bEnt[f]:undefined;
+  const lCh=mH(JSON.stringify(lv))!==bh, rCh=mH(JSON.stringify(rv))!==bh;
+  let pick;
+  if(lCh&&rCh){pick=(lu>=ru)?lv:rv;conf.push({k:key,f,a:lv,b:rv,at:mNow()})}
+  else if(lCh)pick=lv; else if(rCh)pick=rv; else pick=(lu>=ru)?lv:rv;
+  dst[f]=pick;
+ }
+ dst._u=Math.max(lu,ru);
+ return dst}
+function mMergeState(remote,last){
+ const conf=[];const R=mClone(remote)||{};const out=mClone(S);
+ const Lc=mCollect(out),Rc=mCollect(R),Bs=mBase();
+ /* tombstones: الاتحاد، والأحدث بيحكم */
+ const del={};[...(out._del||[]),...(R._del||[])].forEach(d=>{const k=d.k+':'+(d.p?d.p+':':'')+d.id;
+  if(!del[k]||(d._u||0)>(del[k]._u||0))del[k]=d});
+ const ids=new Set();(out.rfqs||[]).forEach(r=>ids.add('rfq:'+r.id));(R.rfqs||[]).forEach(r=>ids.add('rfq:'+r.id));
+ const merged=[];
+ ids.forEach(k=>{
+  const id=k.slice(4);const l=Lc[k],r=Rc[k];
+  if(!l&&!r)return;
+  let base=l?mClone(l):mClone(r);
+  if(l&&r)mMergeField(base,r,k,conf,Bs[k]);
+  ['items','quotes'].forEach(kind=>{
+   const L=(l&&l[kind])||[],Rm=(r&&r[kind])||[];
+   const map={};
+   L.forEach(x=>{map[x.id]=mClone(x)});
+   Rm.forEach(x=>{const kk=k+':'+kind+':'+x.id;
+    if(map[x.id])mMergeField(map[x.id],x,kk,conf,Bs[kk]);
+    else map[x.id]=mClone(x)});
+   const arr=Object.keys(map).map(id2=>map[id2]);
+   const keep=arr.filter(x=>{
+    const kk=k+':'+kind+':'+x.id;const d=del[kk];
+    if(!d)return true;
+    if((d._u||0)>=(x._u||0))return false;
+    conf.push({k:kk,f:'__restore',a:'اتحذف',b:'اتعدل بعده',at:mNow()});return true});
+   base[kind]=keep});
+  const d0=del['rfq:'+id];
+  if(d0&&(d0._u||0)>=(base._u||0))return;
+  if(d0&&(base._u||0)>(d0._u||0))conf.push({k:'rfq:'+id,f:'__restore',a:'اتحذف',b:'اتعدل بعده',at:mNow()});
+  merged.push(base)});
+ out.rfqs=merged;
+ if(!out.cur&&out.rfqs[0])out.cur=out.rfqs[0].id;
+ if(out.cur&&!out.rfqs.some(r=>r.id===out.cur))out.cur=out.rfqs[0]?out.rfqs[0].id:null;
+ const lu=out._mu||0,ru=R._mu||0;
+ if(ru>lu){['sups','customers','cos','lists','prof','terms','fx','baseCur','myCos','shipcos','people','custAlias'].forEach(f=>{
+  if(R[f]!==undefined)out[f]=mClone(R[f])});out._mu=ru}
+ out._del=Object.values(del);
+ const old=(Array.isArray(S.conflicts)?S.conflicts:[]);
+ const seenK=new Set(old.map(c=>c.k+'|'+c.f));
+ out.conflicts=old.concat(conf.filter(c=>!seenK.has(c.k+'|'+c.f))).slice(-300);
+ return out}
+function mFindEntity(k){const p=k.split(':');
+ if(p[0]==='rfq')return (S.rfqs||[]).find(r=>r.id===p[1]);
+ const r=(S.rfqs||[]).find(x=>x.id===p[1]);if(!r)return null;
+ const arr=p[0]==='item'?r.items:r.quotes;return (arr||[]).find(x=>x.id===p[3])}
+function mResolve(i,pick){const c=(S.conflicts||[])[i];if(!c)return;
+ const ent=mFindEntity(c.k);
+ if(ent&&c.f&&c.f.indexOf('__')!==0){
+  if(pick==='a')ent[c.f]=c.a;
+  else if(pick==='b')ent[c.f]=c.b;
+  else if(typeof c.a==='string'&&typeof c.b==='string')ent[c.f]=c.a+' / '+c.b;
+  ent._u=mNow()}
+ S.conflicts=(S.conflicts||[]).filter((x,j)=>j!==i);save();render();supaSync()}
+function mConfCard(){const cs=Array.isArray(S.conflicts)?S.conflicts:[];
+ if(!cs.length)return '';
+ const label=k=>{const e=mFindEntity(k);if(!e)return k;return (e.no||e.supplier||e.desc||k).toString().slice(0,60)};
+ const show=v=>{try{const s=typeof v==='string'?v:JSON.stringify(v);return s.length>90?s.slice(0,90)+'…':s}catch(e){return String(v)}};
+ return `<div class="card" id="mconf"><h2>تعارضات المزامنة (${cs.length})</h2>
+ <p class="muted">الحقول دي اتعدلت من جهازين قبل ما يزامنوا. محدش اتمسح: القيمتين محفوظين وانت تختار.</p>
+ ${cs.map((c,i)=>`<div class="note" style="margin:6px 0">
+   <div><b>${esc(label(c.k))}</b> — ${esc(c.f.indexOf('__')===0?'حذف مقابل تعديل':c.f)}</div>
+   <div class="muted">اللي عندي: <span dir="auto">${esc(show(c.a))}</span></div>
+   <div class="muted">اللي عند التاني: <span dir="auto">${esc(show(c.b))}</span></div>
+   <div class="row"><button class="b s" onclick="mResolve(${i},'a')">خلي اللي عندي</button>
+   <button class="b s o" onclick="mResolve(${i},'b')">خلي اللي عند التاني</button>
+   ${(typeof c.a==='string'&&typeof c.b==='string')?`<button class="b s o" onclick="mResolve(${i},'both')">خليهم الاتنين</button>`:''}
+   </div></div>`).join('')}</div>`}
 async function supaPull(auto){const m=supaMeta();try{const row=await supaHead();if(!row){if(!auto)supaMsg('مفيش نسخة على Supabase لسه.');return false}
- if(row.rev===m.base)return false;if(m.dirty&&!auto){if(!confirm('عندك تعديلات هنا لسه مترفعتش. التنزيل من Supabase هيستبدلها. تكمل؟'))return false}
- if(m.dirty&&auto){SUPA.conflict=true;supaMsg('فيه نسخة أحدث على Supabase وعندك تعديلات هنا. دوس "مزامنة Supabase" تختار.',true);return false}
- SUPA.busy=true;try{await supaApplyRow(row)}finally{SUPA.busy=false}return true}catch(e){supaMsg(e.message||String(e),true);return false}}
+ if(row.rev===m.base)return false;
+ SUPA.busy=true;try{
+  const j=row.payload||{};if(!j.data)throw new Error('الصف على Supabase مفيهوش بيانات.');
+  let remote;try{remote=await decJson(j.data)}catch(e){throw new Error('مقدرتش أفك تشفير بيانات Supabase بمفتاح الجهاز ده (غالباً بيانات من حساب تاني).')}
+  const before=JSON.stringify(S);
+  const merged=mMergeState(remote,m.last);
+  localStorage.setItem(UK,JSON.stringify(j.users||usersDb()));
+  S=merged;ensureS();save();render();
+  supaSetMeta({base:row.rev,dirty:JSON.stringify(S)!==before});SYN.snap=JSON.stringify(S);mBaseSetFromState();
+  const nc=(S.conflicts||[]).length;
+  supaMsg('اتدمجت بيانات الجهاز التاني ✓'+(nc?' — فيه '+nc+' تعارض مستني قرارك في الإعدادات':''))
+ }finally{SUPA.busy=false}
+ return true}catch(e){supaMsg(e.message||String(e),true);return false}}
 /* ---- push (mirrors synPush conflict logic, source = Supabase) ---- */
-async function supaPush(auto){if(SUPA.busy||!supaOn()||!DK)return;if(auto&&!supaMeta().dirty)return;await flush();const snap0=JSON.stringify(S);SUPA.busy=true;supaMsg('بيرفع على Supabase...');
- try{const row=await supaHead();const m=supaMeta();
-  if(row&&row.rev!==m.base&&m.dirty){if(auto){supaMsg('فيه تعديلات على جهاز تاني (Supabase). دوس "مزامنة Supabase" وانت تختار.',true);SUPA.conflict=true;return}
-   const keepLocal=confirm('فيه تعديلات على جهاز تاني (Supabase) وعندك تعديلات هنا كمان.\n\nOK = ارفع اللي عندي (يمسح تعديلات الجهاز التاني)\nCancel = تنزيل نسخة Supabase بدالها');
-   if(!keepLocal){if(confirm('تنزّل نسخة Supabase مكان اللي عندك؟ (تعديلاتك هنا هتتمسح)')){SUPA.conflict=false;await supaApplyRow(row)}return}SUPA.conflict=false}
-  else if(row&&row.rev!==m.base&&!m.dirty){await supaApplyRow(row);return}
+async function supaPush(auto){if(SUPA.busy||!supaOn()||!DK)return;if(auto&&!supaMeta().dirty)return;
+ SUPA.busy=true;supaMsg('بيزامن مع Supabase...');
+ try{
+  mStampLocal();await flush();
+  const row=await supaHead();const m=supaMeta();
+  if(row&&row.rev!==m.base){await supaPull(true);await flush()}
   const remote=new Set(await supaListFiles());let up=0;for(const k of await idbKeys()){if(k==='private_po_tpl')continue;const n='f_'+k;if(remote.has(n))continue;const v=await idbRaw(k);if(v&&v.enc){await supaPutFile(n,v);up++}}
-  const rev=(row?row.rev:0)+1;const payload={v:1,rev,ts:Date.now(),users:usersDb(),data:localStorage.getItem(EK)};
-  await supaPutMain(rev,payload);supaSetMeta({base:rev,dirty:false,last:Date.now()});SYN.snap=snap0;
-  supaMsg('اترفع على Supabase ✓ '+new Date().toLocaleTimeString('ar-EG')+(up?' ('+up+' ملف)':''))}catch(e){supaMsg(e.message||String(e),true)}finally{SUPA.busy=false}}
+  const cur=supaMeta();
+  const rev=(cur.base||0)+1;const payload={v:1,rev,ts:Date.now(),users:usersDb(),data:localStorage.getItem(EK)};
+  await supaPutMain(rev,payload);supaSetMeta({base:rev,dirty:false,last:Date.now()});SYN.snap=JSON.stringify(S);mBaseSetFromState();
+  const nc=(S.conflicts||[]).length;
+  supaMsg('اترفع على Supabase ✓ '+new Date().toLocaleTimeString('ar-EG')+(up?' ('+up+' ملف)':'')+(nc?' — فيه '+nc+' تعارض مستني قرارك':''))
+ }catch(e){supaMsg(e.message||String(e),true)}finally{SUPA.busy=false}}
 async function supaSync(){const m0=supaMeta();if(!m0.url||!m0.key)return supaMsg('املأ Project URL والمفتاح الأول.',true);if(!m0.on)supaSetMeta({on:true});if(!supaOn())return supaMsg('طريقة المزامنة على درايف بس — غيّرها لـ Supabase + درايف.',true);const m=supaMeta();try{const row=await supaHead();if(!row)return supaPush(false);if(row.rev>m.base&&!m.dirty)return supaPull(false);return supaPush(false)}catch(e){supaMsg(e.message,true)}}
 /* ---- realtime (supabase-js via CDN) with 20s polling fallback ---- */
 function supaLoadLib(){if(window.supabase&&window.supabase.createClient)return Promise.resolve();if(SUPA.lib)return SUPA.lib;
