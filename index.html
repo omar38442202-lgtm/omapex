@@ -1263,8 +1263,11 @@ function mStampOnSave(){try{
  for(const k in b){const cur=b[k],old=a[k];
   if(!old){if(!cur._u)cur._u=now;continue}
   if(mBare(cur)!==mBare(old))cur._u=now}
- for(const k in a){if(b[k])continue;const old=a[k];const p=k.split(':');const kind=p[0];const parent=p.length===3?p[1]:'';
+ for(const k in a){if(b[k])continue;const old=a[k];const p=k.split(':');
+  if(p[0]==='metaobj'){S._mu=now;continue}
+  const kind=p[0];const parent=p.length===3?p[1]:'';
   if(!S._del.some(d=>d.k===kind&&d.id===old.id))S._del.push({k:kind,id:old.id,p:parent,_u:now})}
+ MOBJ.forEach(n=>{if(JSON.stringify(S[n])!==JSON.stringify(JSON.parse(_ls||'{}')[n]))S._mu=now});
  _ls=JSON.stringify(S)
 }catch(e){}}
 function save(){if(!DK)return;try{mStampOnSave()}catch(e){}const e=document.getElementById('saved');if(e)e.textContent='بيحفظ...';clearTimeout(_sv);_sv=setTimeout(flush,150)}
@@ -1947,14 +1950,25 @@ async function idbSet(k,v){const db=await idbp;return new Promise((res,rej)=>{co
 async function synRemoteHead(list){const f=list.find(x=>x.name===SYN_FILE);if(!f)return {f:null,j:null};return {f,j:JSON.parse(await drGet(f.id))}}
 /* push: upload missing files + the state file. conflict if remote moved on while we have local changes */
 async function synPush(auto){if(SYN.busy)return;if(!DK)return;if(auto&&!synMeta().dirty)return;const snap0=JSON.stringify(S);SYN.busy=true;synBadge();try{await synEnsure(false);SYN.noDirty=true;try{await flush()}finally{SYN.noDirty=false}const m=synMeta();synMsg('بيرفع...');const list=await drList();const {f,j}=await synRemoteHead(list);
-  if(j&&j.rev!==m.base&&m.dirty){SYN.busy=false;if(auto){synMsg('فيه تعديلات على جهاز تاني. دوس مزامنة وانت تختار.',true);return}const keepLocal=confirm('فيه تعديلات على جهاز تاني وعندك تعديلات هنا كمان.\n\nOK = ارفع اللي عندي (يمسح تعديلات الجهاز التاني)\nCancel = خيار تنزيل نسخة درايف بدالها');if(keepLocal){SYN.busy=true}else{const t=confirm('تنزّل نسخة درايف مكان اللي عندك؟ (تعديلاتك هنا هتتمسح. استخدم تصدير نسخة احتياطية قبلها لو عايز تحتفظ بيها)');if(t){await synPullApply(j,list);return}synMsg('اتلغت المزامنة.',true);return}}
-  else if(j&&j.rev!==m.base&&!m.dirty){SYN.busy=false;return synPull(true)}
+  if(j&&j.rev!==m.base){await synMergeRemote(j)}
   const names=new Set(list.map(x=>x.name));let up=0;for(const k of await idbKeys()){if(k==='private_po_tpl')continue;const n='f_'+k;if(names.has(n))continue;const v=await idbRaw(k);if(v&&v.enc){await drPut(n,JSON.stringify(v));up++}}
   const rev=(j?j.rev:0)+1;const payload=JSON.stringify({v:1,rev,ts:Date.now(),users:usersDb(),data:localStorage.getItem(EK)});await drPut(SYN_FILE,payload,f&&f.id);synSetMeta({base:rev,dirty:false,last:Date.now()});SYN.snap=snap0;synMsg('اترفع ✓ '+new Date().toLocaleTimeString('ar-EG')+(up?' ('+up+' ملف)':''))}catch(e){synMsg(e.message||String(e),true)}finally{SYN.busy=false;synBadge()}}
+async function synMergeRemote(j){try{if(!j||!j.data)return false;let remote;try{remote=await decJson(j.data)}catch(e){return false}
+ const merged=mMergeState(remote,synMeta().last);
+ if(j.users)try{localStorage.setItem(UK,JSON.stringify(j.users))}catch(e){}
+ S=merged;ensureS();save();render();SYN.snap=JSON.stringify(S);mBaseSetFromState();return true}catch(e){return false}}
 async function synPullApply(j,list){try{SYN.busy=true;synBadge();synMsg('بينزّل...');if(!j||!j.data)throw new Error('مفيش بيانات على درايف.');if(DK){let s;try{s=await decJson(j.data)}catch(e){throw new Error('مقدرتش أفك تشفير بيانات درايف بمفتاح الجهاز ده (غالباً بيانات من حساب تاني).')}}
   localStorage.setItem(UK,JSON.stringify(j.users));localStorage.setItem(EK,j.data);const have=new Set(await idbKeys());for(const f of list){if(!f.name.startsWith('f_'))continue;const k=f.name.slice(2);if(k==='private_po_tpl')continue;if(have.has(k))continue;await idbSet(k,JSON.parse(await drGet(f.id)))}
   synSetMeta({base:j.rev,dirty:false,last:Date.now()});if(DK){S=await decJson(j.data);ensureS();render();SYN.snap=JSON.stringify(S);setTimeout(()=>{clearTimeout(SYN.timer);synSetMeta({base:j.rev,dirty:false});synBadge()},800);synMsg('اتنزّل ✓ '+new Date().toLocaleTimeString('ar-EG'))}}catch(e){synMsg(e.message||String(e),true);throw e}finally{SYN.busy=false;synBadge()}}
-async function synPull(auto){try{await synEnsure(false);const list=await drList();const {j}=await synRemoteHead(list);if(!j){synMsg('مفيش نسخة على درايف لسه. دوس "ارفع".');return}const m=synMeta();if(j.rev===m.base){if(!auto)synMsg('أنت على آخر نسخة ✓');return}if(m.dirty&&!confirm('عندك تعديلات هنا لسه مترفعتش. التنزيل هيمسحها. تكمل؟'))return;await synPullApply(j,list)}catch(e){synMsg(e.message||String(e),true)}}
+async function synPull(auto){try{await synEnsure(false);const list=await drList();const {j}=await synRemoteHead(list);if(!j){synMsg('مفيش نسخة على درايف لسه. دوس "ارفع".');return}
+ const m=synMeta();if(j.rev===m.base){if(!auto)synMsg('أنت على آخر نسخة ✓');return}
+ const ok=await synMergeRemote(j);
+ if(!ok){await synPullApply(j,list);return}
+ synSetMeta({base:j.rev,dirty:false,last:Date.now()});
+ const nc=(S.conflicts||[]).length;
+ synMsg('اتدمجت بيانات درايف ✓'+(nc?' — فيه '+nc+' تعارض مستني قرارك في الإعدادات':''));
+ }catch(e){synMsg(e.message||String(e),true)}}
+
 async function synSync(){try{await synEnsure(true)}catch(e){return synMsg(e.message,true)}const m=synMeta();try{const list=await drList();const {j}=await synRemoteHead(list);if(!j)return synPush();if(j.rev>m.base&&!m.dirty)return synPull(true);return synPush()}catch(e){synMsg(e.message,true)}}
 function synSignOut(){if(SYN.tok&&window.google)try{google.accounts.oauth2.revoke(SYN.tok,()=>{})}catch(e){}SYN.tok=null;SYN.exp=0;synMsg('اتسجل خروج من جوجل.');synBadge();const e=document.getElementById('synstate');if(e)e.textContent=''}
 function synCidHelp(){return 'الـClient ID بييجي من Google Cloud Console (مرة واحدة على الجهاز، وبعدها بيتحفظ):\n'
@@ -3082,10 +3096,14 @@ async function supaApplyRow(row){if(!row||!row.payload)throw new Error('مفيش
    وأي حقل اتعدل من الجهتين بعد آخر مزامنة بيتسجل في S.conflicts ومش بيتمسح. */
 function mNow(){return Date.now()}
 function mClone(o){try{return JSON.parse(JSON.stringify(o))}catch(e){return o}}
-function mCollect(st){const out={};
- (st&&st.rfqs||[]).forEach(r=>{out['rfq:'+r.id]=r;
+const MARR=['sups','customers','cos','people','myCos','shipcos'];
+const MOBJ=['prof','terms','fx','baseCur','custAlias','roleCfg','map','bits'];
+function mCollect(st){const out={};st=st||{};
+ (st.rfqs||[]).forEach(r=>{out['rfq:'+r.id]=r;
   (r.items||[]).forEach(it=>{out['item:'+r.id+':'+it.id]=it});
   (r.quotes||[]).forEach(q=>{out['quote:'+r.id+':'+q.id]=q})});
+ MARR.forEach(n=>{(st[n]||[]).forEach(x=>{if(x&&x.id)out['meta:'+n+':'+x.id]=x})});
+ MOBJ.forEach(n=>{if(st[n]&&typeof st[n]==='object')out['metaobj:'+n]=st[n]});
  return out}
 function mBare(o){const c=mClone(o)||{};delete c._u;return JSON.stringify(c)}
 function mStampLocal(){
@@ -3156,9 +3174,20 @@ function mMergeState(remote,last){
  out.rfqs=merged;
  if(!out.cur&&out.rfqs[0])out.cur=out.rfqs[0].id;
  if(out.cur&&!out.rfqs.some(r=>r.id===out.cur))out.cur=out.rfqs[0]?out.rfqs[0].id:null;
- const lu=out._mu||0,ru=R._mu||0;
- if(ru>lu){['sups','customers','cos','lists','prof','terms','fx','baseCur','myCos','shipcos','people','custAlias'].forEach(f=>{
-  if(R[f]!==undefined)out[f]=mClone(R[f])});out._mu=ru}
+ MARR.forEach(n=>{
+  const L=Array.isArray(out[n])?out[n]:[],Rm=Array.isArray(R[n])?R[n]:[];
+  const map={},order=[];
+  L.forEach(x=>{if(x&&x.id){map[x.id]=mClone(x);order.push(x.id)}});
+  Rm.forEach(x=>{if(!x||!x.id)return;const kk='meta:'+n+':'+x.id;
+   if(map[x.id])mMergeField(map[x.id],x,kk,conf,Bs[kk]);
+   else{map[x.id]=mClone(x);order.push(x.id)}});
+  const noid=L.filter(x=>x&&!x.id).concat(Rm.filter(x=>x&&!x.id&&!L.some(y=>y&&JSON.stringify(y)===JSON.stringify(x))));
+  out[n]=order.map(id=>map[id]).concat(noid)});
+ MOBJ.forEach(n=>{const r=R[n];if(r===undefined)return;const l=out[n];
+  if(l===undefined){out[n]=mClone(r);return}
+  if(JSON.stringify(l)===JSON.stringify(r))return;
+  const kk='metaobj:'+n;const m2=mMergeField(mClone(l),mClone(r),kk,conf,Bs[kk]);delete m2._u;out[n]=m2});
+ out._mu=Math.max(out._mu||0,R._mu||0);
  out._del=Object.values(del);
  const old=(Array.isArray(S.conflicts)?S.conflicts:[]);
  const seenK=new Set(old.map(c=>c.k+'|'+c.f));
