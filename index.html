@@ -3043,7 +3043,11 @@ async function supaSignOutLocal(){const ses=supaSesGet();
 
 function supaHdr(x){const m=supaMeta();const h={apikey:m.key};if(SUPA.tok)h.Authorization='Bearer '+SUPA.tok;return Object.assign(h,x||{})}
 async function supaFetch(path,opt,noSes){opt=opt||{};if(!noSes)await supaSession();let r;try{r=await fetch(supaRest(path),Object.assign({},opt,{headers:supaHdr(opt.headers)}))}catch(e){throw new Error('مفيش اتصال بـSupabase. ممكن الشبكة حاجباه أو مفيش نت.')}
- if(r.status===401||r.status===403)throw new Error('Supabase رفض المفتاح (401/403). تأكد إنك نسخت anon public key صح.')
+ if(r.status===401||r.status===403){let t='';try{const j=await r.json();t=j.message||j.hint||j.details||''}catch(e){}
+  const why=/permission denied/i.test(t)?'الجدول مش متاح للـAPI (ناقص grant) — شغّل سطور الـgrant من ملف الإعداد':
+   (/row-level security|policy/i.test(t)?'الصلاحيات (RLS) رفضت الصف — الصف مش ملك الحساب ده':
+   (/JWT|token|apikey|api key/i.test(t)?'المفتاح أو الجلسة مش مقبولين — سجّل الدخول تاني أو راجع المفتاح':'مرفوض من Supabase'));
+  throw new Error('Supabase رفض ('+r.status+'): '+why+(t?' — '+t:''))}
  if(r.status===404)throw new Error('الجداول مش موجودة (404). الصق كود الإعداد من الدليل في SQL Editor الأول.')
  if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error('Supabase '+r.status+': '+t)}return r}
 async function supaHead(){const r=await supaFetch('oma_kv?id=eq.main&select=rev,ts,payload');const j=await r.json();return j&&j[0]||null}
