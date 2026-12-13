@@ -3041,7 +3041,7 @@ async function supaSignOutLocal(){const ses=supaSesGet();
  supaSesSet(null);SUPA.tok=null}
 
 
-function supaHdr(x){const m=supaMeta();return Object.assign({apikey:m.key,Authorization:'Bearer '+(SUPA.tok||m.key)},x||{})}
+function supaHdr(x){const m=supaMeta();const h={apikey:m.key};if(SUPA.tok)h.Authorization='Bearer '+SUPA.tok;return Object.assign(h,x||{})}
 async function supaFetch(path,opt,noSes){opt=opt||{};if(!noSes)await supaSession();let r;try{r=await fetch(supaRest(path),Object.assign({},opt,{headers:supaHdr(opt.headers)}))}catch(e){throw new Error('مفيش اتصال بـSupabase. ممكن الشبكة حاجباه أو مفيش نت.')}
  if(r.status===401||r.status===403)throw new Error('Supabase رفض المفتاح (401/403). تأكد إنك نسخت anon public key صح.')
  if(r.status===404)throw new Error('الجداول مش موجودة (404). الصق كود الإعداد من الدليل في SQL Editor الأول.')
@@ -3823,9 +3823,9 @@ function supaCard(){const m=supaMeta();const ses=supaSesGet();const mail=ses&&se
  else if(SUPA.busy)state='<b style="color:#1f4e79">بيزامن الآن...</b> — داخل كـ '+esc(mail||'حساب');
  else state='<b style="color:#2e7d32">داخل كـ '+esc(mail||'حساب')+'</b>'+(SUPA.rt?' — لحظي ⚡':' — سحب كل 20 ثانية');
  return `<div class="card"><h2>مزامنة Supabase (لحظية بين الأجهزة)</h2>
-<div class="note">حساب واحد بإيميل وكلمة سر، تستخدمه على الموقع وعلى تطبيق الديسكتوب وعلى الموبايل، فبتشوف نفس الطلبات في التلاتة. اللي بيطلع على Supabase <b>نسخة مشفّرة بس</b>، بتتفك بكلمة سر البرنامج؛ Supabase نفسها مش بتقدر تقرا المحتوى. المفتاح المطلوب هو <b>anon public</b> بس — متبعتش أبداً service-role لحد.</div>
+<div class="note">حساب واحد بإيميل وكلمة سر، تستخدمه على الموقع وعلى تطبيق الديسكتوب وعلى الموبايل، فبتشوف نفس الطلبات في التلاتة. اللي بيطلع على Supabase <b>نسخة مشفّرة بس</b>، بتتفك بكلمة سر البرنامج؛ Supabase نفسها مش بتقدر تقرا المحتوى. المفتاح المطلوب هو المفتاح العام بس: <b>publishable</b> (sb_publishable_…) أو <b>anon</b> القديم، والاتنين شغالين. متبعتش أبداً <b>secret</b> أو service-role لحد.</div>
 <div class="row"><label>Project URL<input style="width:280px;direction:ltr" placeholder="https://abcdefgh.supabase.co" value="${esc(m.url)}" onchange="supaSetCfg(this.value,supaMeta().key,supaMeta().on)"></label>
-<label>anon public key<input type="password" style="width:280px;direction:ltr" value="${esc(m.key)}" onchange="supaSetCfg(supaMeta().url,this.value,supaMeta().on)"></label></div>
+<label>API key (publishable أو anon)<input type="password" style="width:280px;direction:ltr" value="${esc(m.key)}" onchange="supaSetCfg(supaMeta().url,this.value,supaMeta().on)"></label></div>
 <div class="row"><label>إيميل الحساب<input id="su_mail" style="width:240px;direction:ltr" autocomplete="username" value="${esc(mail)}"></label>
 <label>كلمة السر<input id="su_pass" type="password" style="width:200px;direction:ltr" autocomplete="current-password"></label>
 <button class="b g" onclick="supaUiAuth('in')">دخول</button>
