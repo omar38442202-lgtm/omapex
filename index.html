@@ -1008,39 +1008,50 @@ function parseRfqText(text){const L=text.split(/\r?\n/).map(s=>s.trim()).filter(
  /* تحويل الأرقام العربية المشرقية لأرقام عادية قبل التحليل */
  const be=l=>l.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
  /* سطور مش بنود: هيدر الجدول وعناوين الأقسام وأرقام الصفحات - بتتحذف ومبتتلزقش في أي بند */
- const HDRW={item:1,items:1,no:1,unit:1,units:1,qty:1,quantity:1,description:1,desc:1,equipment:1,machine:1,machines:1,technical:1,specification:1,specifications:1,spec:1,remark:1,remarks:1,note:1,notes:1,sn:1,s:1,n:1,sr:1,sl:1,'#':1,'م':1,'الصنف':1,'الأصناف':1,'الوصف':1,'البيان':1,'بيان':1,'الوحدة':1,'وحدة':1,'الكمية':1,'كمية':1,'البند':1,'البنود':1,'المواصفات':1,'المطلوبة':1,'المطلوب':1,'الفنية':1};
+ const HDRW={item:1,items:1,no:1,unit:1,units:1,qty:1,quantity:1,description:1,descriptions:1,desc:1,equipment:1,machine:1,machines:1,technical:1,specification:1,specifications:1,spec:1,remark:1,remarks:1,note:1,notes:1,sn:1,s:1,n:1,sr:1,sl:1,'#':1,'م':1,'الصنف':1,'الأصناف':1,'الوصف':1,'البيان':1,'بيان':1,'الوحدة':1,'وحدة':1,'الكمية':1,'كمية':1,'البند':1,'البنود':1,'المواصفات':1,'المطلوبة':1,'المطلوب':1,'الفنية':1};
  const isNoise=t=>{if(!t)return true;
   if(/^(page|صفح[ةه])\b/i.test(t)||/^\d{1,3}\s*(\/|of)\s*\d{1,3}$/i.test(t))return true;
   if(/^[(]?[A-Za-z]\s*[.)]\s+\S/.test(t)&&!/\d{2,}/.test(t))return true; /* عنوان قسم: A. Metal Fabrication ... */
   const w=t.replace(/[\/\\|(),.;:–—-]+/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
   if(w&&w.split(' ').every(x=>HDRW[x]))return true; /* سطر كله كلمات هيدر: Item No / Equipment / Machine Technical Specification Unit */
   return false};
- const UNITS='units?|sets?|pcs?|pieces?|nos?|each|ea|kits?|lots?|pairs?|rolls?|boxes|drums?|packs?|jobs?|lengths?|عدد|قطع[ةه]|وحد[ةه]|مجموع[ةه]|طقم|أطقم|متر|أمتار|لف[ةه]|كرتون[ةه]';
+ const UNITS='units?|sets?|pcs?|pecs?|pieces?|nos?|no|each|ea|kits?|lots?|pairs?|rolls?|boxes|drums?|packs?|jobs?|lengths?|عدد|قطع[ةه]|وحد[ةه]|مجموع[ةه]|طقم|أطقم|متر|أمتار|لف[ةه]|كرتون[ةه]';
  const UNRE=new RegExp('^('+UNITS+')\\.?$','i');
  /* أعمدة الجدول: طبقة نص الـPDF بتفصل بمسافتين+، والـOCR بمسافة واحدة */
  const colSplit=l=>{let mm=l.match(new RegExp('^(.*?)[ ]{2,}('+UNITS+')\\.?[ ]{2,}(\\d{1,5})$','i'));if(mm)return {d:mm[1],u:mm[2],q:+mm[3]};
   mm=l.match(/^(.*?)[ ]{2,}(\d{1,5})$/);if(mm)return {d:mm[1],u:'',q:+mm[2]};
   mm=l.match(new RegExp('^(.*?)\\s+('+UNITS+')\\.?\\s+(\\d{1,5})$','i'));if(mm)return {d:mm[1],u:mm[2],q:+mm[3]};
+  mm=l.match(new RegExp('^(.*?)\\s+(\\d{1,5})\\s*('+UNITS+')\\.?$','i'));if(mm)return {d:mm[1],u:mm[3],q:+mm[2]};
   return {d:l,u:'',q:null}};
+ /* سطر بيبدأ بند جديد من غير ترقيم: وصف صنف، مش سطر تكملة ولا رقم قطعة */
+ const CONTW=/^(type|piston|stroke|fd|hub|pmax|p\.?\s*max|with|country|uom|origin|remark|notes?|material|size|model|ref|p\/n|part|drawing|spec|capacity|voltage|power|weight|dimension|color|mounting|port|seal|shaft|bore|rod|qty|unit|price|delivery|brand|make|attached|annex|certificate|euro)\b/i;
+ const PARTNO=/^[A-Z]{1,3}\s?\d{2,}[A-Z0-9\/.\-]*\b/;
+ const looksNewItem=l=>{if(CONTW.test(l))return false;if(PARTNO.test(l))return false;
+  if(!/^[A-Z\u0600-\u06ff(]/.test(l))return false;
+  const w=l.split(/\s+/).filter(x=>/[A-Za-z\u0600-\u06ff]{2,}/.test(x));return w.length>=2};
  const numAt=l=>{if(/^\d{1,3}[.,]\d/.test(l))return null;const mm=l.match(/^[(]?(\d{1,3})\s*[.)\]:\-\/]?\s+(?=[A-Za-z(؀-ۿ])/);return mm?+mm[1]:null};
  /* بند واحد لكل سطر مرقّم بالتسلسل (1، 2، 3...) - أرقام داخل الوصف مش بتعمل بنود */
- const blocks=[];let cur=null;
+ const blocks=[];let cur=null,tblSeen=false;
  for(const raw of L){let l=be(raw).replace(/^[\s|_—\[\]]+(?=[A-Za-z0-9(؀-ۿ])/,'').replace(/[\s|_—\]]+$/,'').trim();if(!l)continue;
-  if(/^\W*(delivery|packing|payment|price|bid\s*bond|delay|الشروط|الأحكام|التسليم|الدفع)\b/i.test(l))break;
+  if(/^\W*(delivery|packing|payment|price|bid\s*bond|delay|attached|annex|euro\s*1|certificate|الشروط|الأحكام|التسليم|الدفع)\b/i.test(l))break;
   const um0=l.match(UNRE);if(um0&&cur&&!cur.u){cur.u=um0[1];continue} /* سطر الوحدة لوحده (خلايا مكدسة) قبل فلتر الهيدر */
+  if(/descript|descri|quantity|\bqty\b/i.test(l)&&(isNoise(l)||/^[\[\|\s]*(no|sr|item)\b/i.test(l)||/^\W*descri/i.test(l))){tblSeen=true;continue}
   if(isNoise(l))continue;
   if(/^\d{1,3}$/.test(l)&&+l===blocks.length+1){cur={no:l,lines:[],u:'',q:null};blocks.push(cur);continue} /* رقم البند لوحده في سطر (خلايا مكدسة) */
   const n=numAt(l);
   if(n!=null&&n===blocks.length+1){l=l.replace(/^[(]?\d{1,3}\s*[.)\]:\-\/]?\s+/,'');
    const cs=colSplit(l);cur={no:String(n),lines:cs.d?[cs.d]:[],u:cs.u,q:cs.q};blocks.push(cur);continue}
-  if(!cur)continue;
+  if(!cur){if(tblSeen&&looksNewItem(l)){const cs=colSplit(l);cur={no:String(blocks.length+1),lines:cs.d?[cs.d]:[l],u:cs.u,q:cs.q};blocks.push(cur)}continue}
   if(/^\d{1,5}$/.test(l)){if(cur.q==null)cur.q=+l;continue}
+  if(tblSeen&&cur.lines.length&&looksNewItem(l)){const cs=colSplit(l);cur={no:String(blocks.length+1),lines:cs.d?[cs.d]:[l],u:cs.u,q:cs.q};blocks.push(cur);continue}
   cur.lines.push(l)}
  const good=blocks.filter(b=>b.lines.join('').trim()||b.q!=null);
  if(!good.length)return {meta,items:null};
  /* صف ضعيف الثقة (الكمية مش متقروءة من عمودها) بيتعلم بالأصفر */
+ let lastQ=null;
  const items=good.map(b=>{const desc=b.lines.join('\n').replace(/[ \t]{2,}/g,' ').replace(/[\s|_—\-]+$/,'').trim();
-  const ok=b.q!=null;return {id:uid(),no:b.no,desc,qty:ok?b.q:1,unit:b.u||'',qflag:!ok,qok:ok}});
+  const ok=b.q!=null;const q=ok?b.q:(lastQ!=null?lastQ:1);if(ok)lastQ=b.q;
+  return {id:uid(),no:b.no,desc,qty:q,unit:b.u||'',qflag:!ok,qok:ok,qnote:ok?'':'الكمية مش مقروءة من عمودها - اتاخدت من البند اللي قبله، راجعها'}});
  return {meta,items}}
 function pasteParse(){const t=document.getElementById('rfqtxt').value;R().ocr=t;const r=parseRfqText(t);const its=r.items&&r.items.length?r.items:parseText(t);const ch=applyMeta(r.meta);const fl=its.filter(i=>i.qflag).length;document.getElementById('rfqtxt').value=t;
  addItems(its,'اتحوّل '+its.length+' بند'+(ch.length?' وملا: '+ch.join('، '):'')+'.'+(fl?' '+fl+' بند كميته محتاجة مراجعة (معلّمة بالأصفر).':'')+' راجع الوصف والكميات قبل الاعتماد.')}
@@ -1104,6 +1115,10 @@ async function readRfqFile(f){
  const t=await fileText(f);if(!t||t.replace(/\s/g,'').length<10)return {meta:{},items:[],how:'OCR',text:t||''};
  const p=parseRfqText(t);let geom=null;try{geom=await inqFromGeomPages()}catch(e){}
  let its=(geom&&geom.items&&geom.items.length)?geom.items:(p.items&&p.items.length?p.items:parseText(t));
+ /* لو قراءة الأعمدة (الهندسة) وقراءة النص طلعوا نفس عدد البنود: ناخد الوصف من النص
+    (بيحفظ كل الأرقام: الضغط، المقاس، أرقام القطع) والكمية من عمودها في الهندسة. */
+ if(geom&&geom.items&&geom.items.length&&p.items&&p.items.length===geom.items.length){
+  its=geom.items.map((g,i)=>{const s=p.items[i]||{};return Object.assign({},g,{desc:(s.desc&&s.desc.trim())?s.desc:g.desc,no:s.no||g.no,unit:s.unit||g.unit})})}
  if(!(geom&&geom.items&&geom.items.length)&&p.items&&p.items.length)await qtyPass(its);
  let clauses=(geom&&geom.clauses&&geom.clauses.length)?geom.clauses:inqTermsFromText(t);
  if(!clauses.length)clauses=inqClausesFromText(t);
@@ -2318,7 +2333,7 @@ function paintLangPill(){const e=document.getElementById('olng');if(e&&typeof R=
 function langBox(){const r=R();return `<label style="width:150px">لغة العرض<select onchange="R().lang=this.value;save();render()"><option value="en" ${rLang(r)==='en'?'selected':''}>English</option><option value="ar" ${rLang(r)==='ar'?'selected':''}>عربي</option></select></label>${rLang(r)==='ar'?`<label style="flex-direction:row;align-items:center;gap:6px;width:auto"><input type="checkbox" style="width:auto" ${r.arDigits?'checked':''} onchange="R().arDigits=this.checked;save();render()"> أرقام عربية (٠١٢)</label><div class="note" style="width:100%;font-size:12px">النسخة العربية بتتولد من قالب الشركة الإنجليزي: العناوين الثابتة والشروط الافتراضية المعروفة بتتترجم، والتوقيع والاسم بيتاخدوا من حقول الشركة العربية (قوالب الشركات). أي شرط بتكتبه بإيدك بعربي بيطلع زي ما هو. الهيدر والفوتر والختم صور القالب زي ما هي. راجع الملف في Word قبل الإرسال.</div>`:''}`}
 
 /* ---- in-app update notice (hosted only): compares BUILD_ID with version.json on the site ---- */
-const BUILD_ID='202612131250';
+const BUILD_ID='202612131400';
 const PACK_V='fff8b2c1be'; /* content hash of the private pack that matches this build; build_host fills both */
 const UPD_KEY='om_upd_done';
 const updNum=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
@@ -4083,6 +4098,9 @@ const isQuotaErr=e=>/429|quota|rate.?limit|exhaust/i.test(String(e&&e.message||e
 /* قراءة عروض الموردين بالـ AI: نفس الموافقة */
 const _llmReadQuoteW=llmReadQuote;llmReadQuote=async function(f,rf){if(!aiConsent())throw new Error('اتلغى الإرسال للمزود باختيارك');return _llmReadQuoteW(f,rf)};
 /* قراءة الطلبات: موافقة أولاً، ولو الحصة خلصت بنرجع أوفلاين برسالة واضحة (مفيش أي مسار مدفوع) */
+/* وصف البند من قراءة النص (بيحفظ كل الأرقام) + الكمية من قراءة الأعمدة، لما العددين متساويين */
+function inqMergeDesc(gItems,tItems){try{if(!gItems||!gItems.length||!tItems||tItems.length!==gItems.length)return gItems;
+ return gItems.map((g,i)=>{const s=tItems[i]||{};return Object.assign({},g,{desc:(s.desc&&s.desc.trim())?s.desc:g.desc,no:s.no||g.no,unit:s.unit||g.unit})})}catch(e){return gItems}}
 readRfqFile=async function(f){
  if(llmOn()){
   if(aiConsent()){try{const r=await llmReadRfqT(f);if(r.items.length)return {...r,how:'AI'};toast('الذكاء الاصطناعي ملقاش بنود واضحة، بجرب القراءة أوفلاين')}
@@ -4099,7 +4117,7 @@ readRfqFile=async function(f){
  if(typ==='datasheet')return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:[],kind:'datasheet',review:'النوع: داتاشيت فني — مش جدول بنود، ماتقريتش كبنود'};
  if(typ==='f054'){
   let g0=null;try{g0=await inqFromGeomPages()}catch(e){}
-  if(g0&&g0.items&&g0.items.length)return {meta:p.meta,items:g0.items,how:'OCR',text:t,table:true,clauses:g0.clauses||[],kind:'f054'};
+  if(g0&&g0.items&&g0.items.length)return {meta:p.meta,items:inqMergeDesc(g0.items,p.items),how:'OCR',text:t,table:true,clauses:g0.clauses||[],kind:'f054'};
   const g=await inqF054();
   if(g&&g.items&&g.items.length)return {meta:p.meta,items:g.items,how:'OCR',text:t,table:true,clauses:g.clauses||[],kind:'f054'};
   return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:[],kind:'f054',review:(g&&g.reason)||'فورم F-054 محتاج مراجعة'};
@@ -4107,7 +4125,7 @@ readRfqFile=async function(f){
  let geom=null;try{geom=await inqFromGeomPages()}catch(e){}
  let clauses=(geom&&geom.clauses&&geom.clauses.length)?geom.clauses:[];
  if(!(geom&&geom.items&&geom.items.length))return {meta:p.meta,items:[],how:'OCR',text:t,table:false,clauses:clauses,kind:'other',review:(geom&&geom.review)||'نوع الصفحة مش معروف للقارئ — متعلّمة مراجعة'};
- return {meta:p.meta,items:geom.items,how:'OCR',text:t,table:true,clauses:clauses}}
+ return {meta:p.meta,items:inqMergeDesc(geom.items,p.items),how:'OCR',text:t,table:true,clauses:clauses}}
 /* زرار "ارفع للقراءة بالذكاء الاصطناعي": AI أولاً، وأوفلاين عند الفشل أو خلاص الحصة */
 async function upRfqAI(inp){const fs=[...inp.files];inp.value='';if(!fs.length)return;
  if(!llKeys().length){alert('مفيش مفتاح AI متسجل.\n\nالخطوات: الإعدادات ← الذكاء الاصطناعي ← "+ إضافة مفتاح" والصق مفتاح مجاني من Google AI Studio (الخطوات مكتوبة في الإعدادات). من غير مفتاح البرنامج بيقرا أوفلاين على جهازك.');return}
@@ -4252,9 +4270,62 @@ function sanQ(t){return String(t||'').split(/\r?\n/).map(l=>{
  if(/^-+\s*(original|forwarded) message\s*-+$/i.test(s))return false;
  if(/^(on .{0,40}wrote:|من:|إلى:)/i.test(s))return false;
  return true}).join('\n')}
+/* ===== قراءة جدول عرض المورد: أعمدة (Sr | Description | UOM | Quantity | Rate | Amount) =====
+   القاعدة: الرقم اللي قبل آخر عمود فلوس هو سعر الوحدة، واللي قبله الكمية،
+   وأول رقم في السطر هو رقم السطر عند المورد (بيتشال)، وسطور Total/VAT/Grand Total مش بنود،
+   وسطور التكملة (ISO/VDMA / Country of origin / UOM) بتتلزق في البند اللي فوقها. */
+const OF_UOMRE=/^(nos?|no|pcs?|pecs?|pieces?|sets?|set|ea|each|units?|unit|kits?|kit|lots?|pairs?|rolls?|boxes|drums?|packs?|mtrs?|mtr|kg|tons?|ltrs?|عدد|قطعة|قطع|طقم|أطقم|وحدة|وحدات|متر|أمتار)$/i;
+const OF_STOP=/^\W*(total|grand\s*total|sub\s*total|subtotal|vat|tax|gst|net\s*(total|amount|value)|amount\s*in\s*words|in\s*words|notes?|terms?\b|incoterms?|other\s*notes|seller|signature|bank\b|page\s+\d+|delivery|packing|payment|bid\s*bond|delay|looking\s*forward|free\s*of|demurrage|distribution|shipping|freight|warranty|validity)\b/i;
+const OF_HDR=/(^\W*(sr|s\.?n|no|#|item)\b.{0,40}(descri|item|equip))|((descri|descript)\w*.*(qty|quantity|rate|amount|unit\s*price|price))/i;
+function ofAmt(tok){const t=String(tok||'').trim();if(!t)return null;
+ if(!/^([$€£¥]|usd|eur|egp|sar|aed|gbp|cny|inr|try)?\s*\d/.test(t.toLowerCase()))return null;
+ if(!/[.,]\d{2}(?!\d)/.test(t))return null;
+ const v=parseNum(t);if(!isFinite(v)||v===0&&!/[1-9]/.test(t))return null;
+ return v}
+function offerRows(text){
+ const lines=String(text||'').split(/\r?\n/).map(r=>r
+   .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+   .replace(/^[\s|_—\[\]]+/,'').replace(/[\s|_\]]+$/,'')).filter(r=>r.trim());
+ const rows=[];let cur=null,total=null,currency='';
+ for(const l of lines){
+  if(/^page\s+\d+\s*(of|\/)\s*\d+/i.test(l))continue;
+  if(/^(quotation|qtn[\s\-]?[a-z0-9\-]+)$/i.test(l))continue;
+  if(OF_HDR.test(l))continue;
+  if(OF_STOP.test(l)){const tm=l.match(/(grand\s*total|total)\D{0,12}([\d.,]+)/i);if(tm&&total==null&&/(grand\s*total|total)/i.test(tm[1]))total=parseNum(tm[2]);cur=null;continue}
+  /* الأرقام المالية من آخر السطر: آخر رقم = الإجمالي، اللي قبله = سعر الوحدة */
+  const toks=l.split(/\s+/);const idx=[];
+  toks.forEach((t,i)=>{const v=ofAmt(t);if(v!=null)idx.push({i,v})});
+  if(!idx.length){
+   if(!cur)continue;
+   const c=l.trim();
+   if(/^uom\b/i.test(c)){const u=c.replace(/^uom\s*:?\s*/i,'').trim();if(u)cur.uom=u;continue}
+   if(/^country\s*of\s*origin/i.test(c)){const o=c.replace(/^country\s*of\s*origin\s*:?\s*/i,'').trim();if(o)cur.origin=o;continue}
+   if(/^(nos?|pcs?|pecs?|sets?|ea|each|units?|kits?|pieces?)$/i.test(c)){if(!cur.uom)cur.uom=c;continue}
+   if(/^(part|ref|model|type|p\/n|drawing)\b\s*:?/i.test(c)&&c.length<60){cur.desc=(cur.desc?cur.desc+' ':'')+c;continue}
+   if(c.length>1)cur.desc=(cur.desc?cur.desc+' ':'')+c;
+   continue}
+  const lastA=idx[idx.length-1],prevA=idx.length>1?idx[idx.length-2]:null;
+  const amount=lastA.v,rate=prevA?prevA.v:null;
+  const cutAt=(prevA?prevA.i:lastA.i);
+  let head=toks.slice(0,cutAt).join(' ')
+    .replace(/(^|\s)([$€£¥]|usd|eur|egp|sar|aed|gbp|cny|inr|try)(?=\s|$)/gi,' ')
+    .replace(/\s+/g,' ').replace(/\s+$/,'');
+  let qty=null,uom='';
+  let m=head.match(/(\d{1,5})\s*([A-Za-z\u0600-\u06ff]{2,7})?\.?$/);
+  if(m&&(!m[2]||OF_UOMRE.test(m[2]))){qty=+m[1];if(m[2])uom=m[2];head=head.slice(0,m.index).replace(/\s+$/,'');
+   const m2=head.match(/([A-Za-z\u0600-\u06ff]{2,7})\.?$/);if(m2&&OF_UOMRE.test(m2[1])&&!uom){uom=m2[1];head=head.slice(0,m2.index).replace(/\s+$/,'')}}
+  let sr=null;const ms=head.match(/^(\d{1,3})\s+(?=\S)/);if(ms){sr=+ms[1];head=head.slice(ms[0].length)}
+  const desc=head.replace(/\s{2,}/g,' ').replace(/^[\s\-–—:]+|[\s\-–—:]+$/g,'').trim();
+  if(!desc&&rate==null){continue}
+  const rw={sr,desc,uom,qty,rate,amount,origin:'',raw:l.replace(/\s{2,}/g,' ').trim(),flag:''};
+  if(!currency){const cm=l.match(/\b(EUR|USD|EGP|GBP|CNY|INR|TRY|AED|SAR)\b/i)||l.match(/[$€£¥]/);if(cm)currency=cm[1]||cm[0]}
+  if(rate!=null&&qty!=null&&amount!=null&&qty>0){const ex=qty*rate;if(Math.abs(ex-amount)>Math.max(0.02,amount*0.01))rw.flag='الكمية × سعر الوحدة = '+ex.toFixed(2)+' مش مطابق للإجمالي '+amount.toFixed(2)+' — راجع الأصل'}
+  if(rate==null&&amount!=null&&qty>0){rw.rate=+(amount/qty).toFixed(4);rw.flag=(rw.flag?rw.flag+' | ':'')+'سعر الوحدة اتحسب من الإجمالي ÷ الكمية'}
+  rows.push(rw);cur=rw}
+ return {rows,total,currency}}
 const TERMSLN=/(delivery|deliver|payment|paid|validity|valid|incoterm|terms?|warranty|guarantee|packing|freight|transport|shipping|bank|days?|weeks?|months?|down\s*payment|%|origin|offer\s+no|quotation\s+no|page\s+\d)/i;
 /* parseQuoteText: sanitized text, terms lines excluded from number picking, dedupe offered lines */
-function parseQuoteText(text,items){text=sanQ(text);const L=text.split(/\r?\n/).map(s=>s.replace(/\s+$/,'')).filter(s=>s.trim());const p={};let ok=0;const used=new Set();
+function parseQuoteTextOld(text,items){text=sanQ(text);const L=text.split(/\r?\n/).map(s=>s.replace(/\s+$/,'')).filter(s=>s.trim());const p={};let ok=0;const used=new Set();
  items.forEach(it=>{let best=null;const q=it.qty;const dsc=it.desc+' '+(it.en||'');
   for(let i=0;i<L.length;i++){const win=L.slice(i,i+9);let k=-1;for(let j=0;j<win.length;j++){if(!TERMSLN.test(win[j])&&lineNums(win[j]).some(n=>n.v===q)){k=j;break}}
    const sc=sim(dsc,win.join(' '))+(k>=0?1:0)-(k>=0?0.02*k:0)-(used.has(i)?0.5:0);if(!best||sc>best.sc)best={sc,i,k,win}}
@@ -4276,6 +4347,47 @@ function parseQuoteText(text,items){text=sanQ(text);const L=text.split(/\r?\n/).
  Object.values(byOff).forEach(ids=>{if(ids.length<2)return;let keep=ids[0],bs=-1;ids.forEach(id=>{const it=items.find(x=>x.id===id);const s=it?sim(it.desc+' '+(it.en||''),p[id].offered):0;if(s>bs){bs=s;keep=id}});
   ids.forEach(id=>{if(id!==keep){delete p[id].unit;p[id].flag='نفس سطر العرض اتطابق على أكتر من بند - السعر اتشال من هنا، راجع الأصل وحدد البند الصح';}})});
  return {p,ok}}
+/* parseQuoteText: بيقرا جدول العرض بالكيان (وصف/وحدة/كمية/سعر/إجمالي) ويربط كل سطر ببند،
+   ولو مفيش جدول بيرجع للطريقة القديمة (سطر فيه رقم مطابق لكمية البند). */
+function parseQuoteTextNew(text,items){
+ const clean=sanQ(text);let tbl=null;
+ try{tbl=offerRows(clean)}catch(e){tbl=null}
+ const rows=(tbl&&tbl.rows||[]).filter(r=>r.rate>0||r.amount>0);
+ if(rows.length){
+  const p={};let ok=0;const used=new Set();
+  const pn=s=>{const m=String(s||'').match(/[A-Z]{1,4}[\s\-]?\d{3,}[A-Z0-9\/.\-]*/gi);return (m||[]).map(x=>x.replace(/\s+/g,'').toUpperCase())};
+  items.forEach((it,ii)=>{const dsc=(it.desc||'')+' '+(it.en||'');const ipn=new Set(pn(dsc));
+   let best=null;
+   rows.forEach((rw,i)=>{if(used.has(i))return;
+    const rpn=pn(rw.desc+' '+rw.raw);let sc=sim(dsc,rw.desc+' '+rw.raw);
+    if(ipn.size&&rpn.some(x=>ipn.has(x)))sc+=2;            /* رقم القطعة نفسه = أقوى دليل */
+    const nums=(dsc.match(/\d{2,4}/g)||[]);if(nums.length&&nums.some(n=>(rw.desc+' '+rw.raw).includes(n)))sc+=0.3;
+    if(i===ii)sc+=0.30;                                     /* العرض غالباً بنفس ترتيب الطلب */
+    if(!best||sc>best.sc)best={sc,i,rw}});
+   if(!best||best.sc<0.30)return;
+   used.add(best.i);const rw=best.rw;
+   const unit=rw.rate>0?rw.rate:(rw.amount>0&&rw.qty>0?rw.amount/rw.qty:null);
+   if(!(unit>0))return;
+   const off=[rw.desc,rw.uom?'UOM: '+rw.uom:'',rw.origin?'Country of origin: '+rw.origin:''].filter(Boolean).join(' / ');
+   const o={unit:String(+unit.toFixed(4)),offered:off};
+   if(rw.qty!=null)o.qty=String(rw.qty);
+   if(rw.amount!=null)o.amount=String(+rw.amount.toFixed(2));
+   if(rw.flag)o.flag=rw.flag;
+   if(best.sc<0.55)o.flag=(o.flag?o.flag+' | ':'')+'اتطابق بالترتيب/بالتشابه الضعيف — راجع إن السطر ده فعلاً للبند ده';
+   if(suspPrice(+unit))return;
+   p[it.id]=o;ok++});
+  /* لو عدد سطور العرض = عدد البنود والباقي ما اتطابقش بالوصف/الرقم، نكمل بالترتيب ونعلّم */
+  const restIt=items.filter(it=>!p[it.id]);const restRows=rows.map((rw,i)=>({rw,i})).filter(x=>!used.has(x.i));
+  if(restIt.length&&restIt.length===restRows.length){
+   restIt.forEach((it,k)=>{const rw=restRows[k].rw;const unit=rw.rate>0?rw.rate:(rw.amount>0&&rw.qty>0?rw.amount/rw.qty:null);if(!(unit>0))return;
+    const off=[rw.desc,rw.uom?'UOM: '+rw.uom:'',rw.origin?'Country of origin: '+rw.origin:''].filter(Boolean).join(' / ');
+    const o={unit:String(+unit.toFixed(4)),offered:off,flag:'اتطابق بالترتيب مش بالوصف/الرقم — راجع إن السطر ده فعلاً للبند ده'};
+    if(rw.qty!=null)o.qty=String(rw.qty);if(rw.amount!=null)o.amount=String(+rw.amount.toFixed(2));
+    p[it.id]=o;used.add(restRows[k].i);ok++})}
+  const sum=Object.keys(p).reduce((n,id)=>n+(parseFloat(p[id].amount)||0),0);
+  if(ok)return {p,ok,rows:rows.length,total:tbl.total,sum};
+ }
+ return parseQuoteTextOld(clean,items)}
 /* supplier name: never from email headers/junk */
 const _qmZ=quoteMeta;quoteMeta=function(t){const m=_qmZ(sanQ(t));if(m.supplier&&(/^[\s:]*\b(to|from|cc|subject|date|sent)\b/i.test(m.supplier)||m.supplier.includes('@')||/https?:/i.test(m.supplier)||m.supplier.length<3))delete m.supplier;return m};
 /* item desc cleanup: strip trailing line-number digits glued to the description */
@@ -4286,20 +4398,29 @@ function revWarn(q,r){const toksIt=new Set();r.items.forEach(it=>toks(it.desc+' 
  const offT=new Set();Object.values(q.p).forEach(pp=>toks(pp.offered||'').forEach(t=>offT.add(t)));
  if(!offT.size)return '';let hit=0;offT.forEach(t=>{if(toksIt.has(t))hit++});
  return hit===0?'تحذير: مفيش أي موديل أو رقم من العرض ده بيطابق بنود الطلب الحالي - ممكن العرض يكون تابع لطلب تاني. راجع قبل القبول.':''}
-function revCard(r){const q=REV.q;const rows=Object.keys(q.p).map(id=>{const it=r.items.find(x=>x.id===id);const pp=q.p[id];return {id,no:it?it.no:'?',desc:it?(it.desc||'').split('\n')[0]:'',unit:pp.unit||'',offered:pp.offered||'',flag:pp.flag||''}});
+function revCard(r){const q=REV.q;const rows=Object.keys(q.p).map(id=>{const it=r.items.find(x=>x.id===id);const pp=q.p[id];return {id,no:it?it.no:'?',desc:it?(it.desc||'').split('\n')[0]:'',unit:pp.unit||'',qty:pp.qty||'',amt:pp.amount||'',offered:pp.offered||'',flag:pp.flag||''}});
+ const sum=rows.reduce((n,rw)=>n+(parseFloat(rw.amt)||0),0);const tot=(q.total!=null?+q.total:null);
+ const totLine=(tot!=null)?(Math.abs(sum-tot)<=Math.max(1,tot*0.005)
+   ?`<div class="note" style="background:#e8f5e9">مجموع سطور العرض ${sum.toLocaleString('en',{maximumFractionDigits:2})} = إجمالي العرض ${tot.toLocaleString('en',{maximumFractionDigits:2})} ✓</div>`
+   :`<div class="note" style="background:#ffebee"><b>مجموع السطور ${sum.toLocaleString('en',{maximumFractionDigits:2})} مش مطابق لإجمالي العرض ${tot.toLocaleString('en',{maximumFractionDigits:2})}</b> — فيه سطر ناقص أو سعر متقري غلط، راجع الأصل.</div>`):'';
  const opts=(sel)=>`<option value="">— احذف السطر —</option>`+r.items.map(it=>`<option value="${it.id}" ${it.id===sel?'selected':''}>بند ${esc(it.no)}: ${esc((it.desc||'').split('\n')[0].slice(0,40))}</option>`).join('');
  return `<div class="card" style="border:2px solid #e07b00"><h2>مراجعة قراءة العرض قبل الحفظ (${esc(REV.how==='AI'?'الذكاء الاصطناعي':'قراءة أوفلاين')})</h2>
  <div class="note">القراءة الآلية بتغلط. راجع كل سطر: البند المقترح والسعر، وصحّح أو احذف، وبعدين اضغط "اعتمد". مفيش أي حاجة بتتحفظ قبل الاعتماد.</div>
  ${REV.warn?`<div style="background:#c62828;color:#fff;padding:8px 10px;border-radius:8px;margin-bottom:8px"><b>${esc(REV.warn)}</b></div>`:''}
  <div class="row"><label style="width:220px">المورد<input dir="auto" id="revsup" value="${esc(q.supplier)}"></label><label style="width:90px">العملة<input id="revcur" value="${esc(q.currency)}"></label><label style="width:110px">Incoterm<input id="revinc" value="${esc(q.incoterm||'')}"></label><label style="width:110px">التسليم<input id="revlead" value="${esc(q.lead||'')}"></label><label style="width:110px">الصلاحية<input id="revval" value="${esc(q.validity||'')}"></label><label style="width:110px">الضمان<input id="revwar" value="${esc(q.warranty||'')}"></label><label style="width:170px">وصل عن طريق<select id="revvia">${myCos().map(c=>`<option value="${esc(c.id)}" ${(q.via||viaDefault(r))===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label></div>
- <div class="scroll"><table><tr><th>يقبل على بند</th><th>سعر الوحدة</th><th>اللي اتقري من العرض</th><th>ملاحظة</th></tr>
- ${rows.map((rw,i)=>`<tr${rw.flag?' class="warn"':''}><td><select id="rev_it_${i}">${opts(rw.id)}</select></td><td style="width:100px"><input id="rev_pr_${i}" value="${esc(rw.unit)}"></td><td style="min-width:260px"><textarea id="rev_off_${i}" dir="auto" rows="3" style="width:100%;font-size:12px" placeholder="وصف اللي بيعرضه المورد (تقدر تعدله)">${esc(rw.offered)}</textarea></td><td class="muted" style="font-size:11px">${esc(rw.flag)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">مفيش سطور اتقرت.</td></tr>'}</table></div>
+ ${totLine}
+ <div class="scroll"><table><tr><th>يقبل على بند</th><th>الكمية</th><th>سعر الوحدة</th><th>إجمالي السطر</th><th>اللي اتقري من العرض</th><th>ملاحظة</th></tr>
+ ${rows.map((rw,i)=>`<tr${rw.flag?' class="warn"':''}><td><select id="rev_it_${i}">${opts(rw.id)}</select></td><td style="width:70px"><input id="rev_q_${i}" value="${esc(rw.qty)}"></td><td style="width:100px"><input id="rev_pr_${i}" value="${esc(rw.unit)}"></td><td style="width:110px"><input id="rev_a_${i}" value="${esc(rw.amt)}"></td><td style="min-width:260px"><textarea id="rev_off_${i}" dir="auto" rows="3" style="width:100%;font-size:12px" placeholder="وصف اللي بيعرضه المورد (تقدر تعدله)">${esc(rw.offered)}</textarea></td><td class="muted" style="font-size:11px">${esc(rw.flag)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش سطور اتقرت.</td></tr>'}</table></div>
  <div class="row" style="margin-top:8px"><button class="b g" onclick="revOk(${rows.length})">اعتمد وأضف العرض</button><button class="b r" onclick="REV=null;render()">إلغي العرض ده</button></div></div>`}
 async function revOk(n){const r=R();const q=REV.q;const f=REV.file;
  q.supplier=document.getElementById('revsup').value.trim()||q.supplier;q.currency=(document.getElementById('revcur').value.trim()||'EUR').toUpperCase();q.incoterm=document.getElementById('revinc').value.trim();q.lead=document.getElementById('revlead').value.trim();q.validity=document.getElementById('revval').value.trim();q.warranty=document.getElementById('revwar').value.trim();
  const np={};let ok=0;
  for(let i=0;i<n;i++){const it=document.getElementById('rev_it_'+i).value;const pr=document.getElementById('rev_pr_'+i).value.trim();if(!it)continue;const src=Object.values(REV.q.p)[i];
-  np[it]=np[it]||{};np[it].unit=pr;const _eo=document.getElementById('rev_off_'+i);const _ov=_eo?_eo.value.trim():((src&&src.offered)||'');if(_ov)np[it].offered=_ov;if(src&&src.flag)np[it].flag=src.flag;ok++}
+  np[it]=np[it]||{};np[it].unit=pr;
+  const _q=document.getElementById('rev_q_'+i),_a=document.getElementById('rev_a_'+i);
+  if(_q&&_q.value.trim())np[it].qty=_q.value.trim();
+  if(_a&&_a.value.trim())np[it].amount=_a.value.trim();
+  const _eo=document.getElementById('rev_off_'+i);const _ov=_eo?_eo.value.trim():((src&&src.offered)||'');if(_ov)np[it].offered=_ov;if(src&&src.flag)np[it].flag=src.flag;ok++}
  q.p=np;q.via=(document.getElementById('revvia')||{}).value||q.via||viaDefault(r);REV=null;
  try{if(f)await attach(q,f)}catch(e){}
  r.quotes.push(q);cleanItems(r);save();render();
@@ -4315,7 +4436,7 @@ async function upQuote(inp){const fs=[...inp.files];inp.value='';for(const f of 
    /* dedupe: one price never copied to many items */
    const cnt={};Object.keys(q.p).forEach(id=>{const u=q.p[id].unit;cnt[u]=(cnt[u]||[]).concat(id)});
    Object.values(cnt).forEach(ids=>{if(ids.length>2)ids.forEach(id=>{q.p[id].flag=(q.p[id].flag?q.p[id].flag+' | ':'')+'نفس السعر اتكرر على أكتر من بند - راجع البند الصح'});});how='AI'}catch(e){toast('الذكاء الاصطناعي فشل ('+e.message+') - بجرب OCR أوفلاين',true);await new Promise(r=>setTimeout(r,1800));q=null}}
-  if(!q){const t=layer||sanQ(await fileText(f));const pr=parseQuoteText(t,rf.items);q={id:uid(),supplier:f.name.replace(/\.[^.]+$/,''),country:'',currency:'EUR',incoterm:'',lead:'',validity:'',payment:'',notes:'',p:pr.p,ocr:t};const cm=t.match(/\b(EUR|USD|EGP|GBP|CNY|INR|TRY|AED|SAR)\b/i);if(cm)q.currency=cm[1].toUpperCase();applyQM(q,t);q.validity=fixValidity(q.validity);Object.assign(q,extractContacts(t));how='OCR'}
+  if(!q){const t=layer||sanQ(await fileText(f));const pr=parseQuoteText(t,rf.items);q={id:uid(),supplier:f.name.replace(/\.[^.]+$/,''),country:'',currency:'EUR',incoterm:'',lead:'',validity:'',payment:'',notes:'',p:pr.p,ocr:t,total:pr.total||null,sum:pr.sum||null};const cm=t.match(/\b(EUR|USD|EGP|GBP|CNY|INR|TRY|AED|SAR)\b/i);if(cm)q.currency=cm[1].toUpperCase();applyQM(q,t);q.validity=fixValidity(q.validity);Object.assign(q,extractContacts(t));how='OCR'}
   toast('');REV={q,file:f,how,warn:revWarn(q,rf)};S.tab='quotes';render()}
  else{const n=R().quotes.length;await upQuoteDoc({files:[f]});const q=R().quotes[n];if(q){await attach(q,f);save();render()}}
  }catch(e){toast('');showErr(e)}}}
@@ -5037,7 +5158,7 @@ const _revWarnZ6=revWarn;
 revWarn=function(q,r){try{const L=LASTMZ6;if(L&&Date.now()-L.ts<120000){if(L.sup&&(!q.supplier||/[_]|\.(pdf|png|jpe?g)$/i.test(q.supplier)||/^[\w\-. ]{25,}$/.test(q.supplier)&&q.supplier.indexOf(' ')<0))q.supplier=L.sup;if(L.lead&&!q.lead)q.lead=L.lead}}catch(e){}return _revWarnZ6(q,r)};
 /* uncertain prices are left blank (never guessed): the suggestion stays in the note until the engineer types it */
 const _pqZ6b=parseQuoteText;
-parseQuoteText=function(text,items){const res=_pqZ6b(text,items);Object.keys(res.p||{}).forEach(id=>{const e=res.p[id];if(e&&e.unit&&/مش متأكد/.test(e.flag||'')){e.flag='السعر مش واضح من العرض (الرقم المقترح '+e.unit+') - اتساب فاضي، اكتبه بعد ما تراجع الأصل';e.unit=''}});return res};
+parseQuoteText=function(text,items){try{const _nw=parseQuoteTextNew(text,items);if(_nw&&_nw.ok)return _nw}catch(e){}const res=_pqZ6b(text,items);Object.keys(res.p||{}).forEach(id=>{const e=res.p[id];if(e&&e.unit&&/مش متأكد/.test(e.flag||'')){e.flag='السعر مش واضح من العرض (الرقم المقترح '+e.unit+') - اتساب فاضي، اكتبه بعد ما تراجع الأصل';e.unit=''}});return res};
 
 /* ---------- supplier finder ---------- */
 function mountSF(){const h=document.getElementById('sfhost');if(h.firstChild)return;const fr=document.createElement('iframe');fr.srcdoc=document.getElementById('sf-src').textContent.replace(/<\\\/script/g,'</script');h.appendChild(fr)}
